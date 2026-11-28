@@ -30,7 +30,8 @@ export const PRAYER_LABELS: Record<PrayerKind, string> = {
 /**
  * The days on which all five prayers were marked, as ISO dates, oldest first:
  * the days that keep the prayer scene (lib/tending.ts). A prayer marked late
- * still counts; a day with four is a day missed.
+ * still counts, and so does one made up on a later day (kaza): that is how
+ * a missed day is won back. A day with four is a day missed.
  */
 export function fullPrayerDays(checks: readonly { date: Date; prayer: PrayerKind }[]): string[] {
   const byDay = new Map<string, Set<PrayerKind>>();
@@ -46,9 +47,89 @@ export function fullPrayerDays(checks: readonly { date: Date; prayer: PrayerKind
     .sort();
 }
 
+/** How a past day's prayer stands: prayed on its day, made up later (kaza), or still owed. */
+export type PrayerMark = "prayed" | "kaza" | "owed";
+
+export type KazaDay = {
+  dateISO: string;
+  /** "Sat 28 Nov". */
+  label: string;
+  /** All five, Fajr to Isha. */
+  marks: { prayer: PrayerKind; mark: PrayerMark }[];
+  owed: number;
+};
+
+export type KazaLedger = {
+  /** Prayers still owed, across every past day since the first was marked. */
+  owed: number;
+  /**
+   * Newest first: each of the last `recent` days, then any older day that
+   * still owes a prayer or holds one made up. An older day kept in full on
+   * its day has nothing to do here and drops off, while one with a kaza in
+   * it stays, so a make-up can always be taken back.
+   */
+  days: KazaDay[];
+};
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Every closed prayer day, from the first one anything was marked up to the
+ * day before `currentISO` (the day still open, on the panel above), with each
+ * prayer's mark. The days before you began aren't owed: the app wasn't there
+ * to keep them.
+ */
+export function kazaLedger(
+  checks: readonly { date: Date; prayer: PrayerKind; kaza: boolean }[],
+  currentISO: string,
+  label: (date: Date) => string,
+  recent = 14,
+): KazaLedger {
+  const marks = new Map<string, Map<PrayerKind, PrayerMark>>();
+  let first: string | null = null;
+  for (const check of checks) {
+    const iso = check.date.toISOString().slice(0, 10);
+    if (iso >= currentISO) continue;
+    const day = marks.get(iso) ?? new Map<PrayerKind, PrayerMark>();
+    // A day can't hold two rows for one prayer (the unique key), but if it
+    // ever did, the one prayed on its day is the truer record.
+    if (day.get(check.prayer) !== "prayed") day.set(check.prayer, check.kaza ? "kaza" : "prayed");
+    marks.set(iso, day);
+    if (first === null || iso < first) first = iso;
+  }
+  if (first === null) return { owed: 0, days: [] };
+
+  const current = Date.parse(`${currentISO}T00:00:00.000Z`);
+  const span = Math.round((current - Date.parse(`${first}T00:00:00.000Z`)) / DAY_MS);
+
+  let owed = 0;
+  const days: KazaDay[] = [];
+  for (let back = 1; back <= span; back++) {
+    const date = new Date(current - back * DAY_MS);
+    const iso = date.toISOString().slice(0, 10);
+    const day = marks.get(iso);
+    const row = PRAYERS.map((prayer) => ({ prayer, mark: day?.get(prayer) ?? ("owed" as const) }));
+    const dayOwed = row.filter((item) => item.mark === "owed").length;
+    owed += dayOwed;
+    if (back <= recent || dayOwed > 0 || row.some((item) => item.mark === "kaza")) {
+      days.push({ dateISO: iso, label: label(date), marks: row, owed: dayOwed });
+    }
+  }
+  return { owed, days };
+}
+
 export const MINUTES_PER_DAY = 1440;
 /** Every window ends 30 minutes before the next prayer starts. */
 export const CUTOFF_MINUTES = 30;
+
+/**
+ * Whether today's prayers have begun: the day turns over 30 minutes before
+ * its Fajr, the moment yesterday's Isha closes. Before that, the day still
+ * open is yesterday. `todayFajr` and `nowMin` are minutes since local midnight.
+ */
+export function prayerDayHasTurned(nowMin: number, todayFajr: number): boolean {
+  return nowMin >= todayFajr - CUTOFF_MINUTES;
+}
 /** Aladhan reports timings in the city's own wall clock — Pakistan is UTC+5. */
 export const CITY_ZONE = "Asia/Karachi";
 

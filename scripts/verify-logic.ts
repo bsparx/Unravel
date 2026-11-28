@@ -268,7 +268,9 @@ import { parseQuickAdd } from "@/lib/quick-parse";
 import {
   PRAYERS,
   fullPrayerDays,
+  kazaLedger,
   parseTimings,
+  prayerDayHasTurned,
   prayerWindows,
 } from "@/lib/prayer-math";
 import {
@@ -4506,6 +4508,49 @@ check("the five prayers: a day counts once all five are marked, and lights the t
   assert.equal(prayerPracticeSeconds(5), 25 * 60);
   assert.equal(prayerPracticeSeconds(3), 15 * 60);
   assert.equal(prayerPracticeSeconds(9), 25 * 60, "never more than five");
+});
+
+check("kaza: a missed prayer made up on a later day wins its day back", () => {
+  const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const label = (date: Date) => date.toISOString().slice(5, 10);
+  const day = (iso: string, prayers: readonly (typeof PRAYERS)[number][], kaza = false) =>
+    prayers.map((prayer) => ({ date: d(iso), prayer, kaza }));
+
+  // The day turns 30 minutes before its Fajr: 4:30 Fajr turns at 4:00.
+  assert.equal(prayerDayHasTurned(239, 270), false, "3:59, still yesterday");
+  assert.equal(prayerDayHasTurned(240, 270), true, "4:00, today");
+
+  // Began on the 20th. The 21st missed Asr; the 22nd missed Asr and Isha and
+  // made Asr up. Today (the 24th) is open; the 23rd had nothing at all.
+  const checks = [
+    ...day("2026-11-20", PRAYERS),
+    ...day("2026-11-21", ["FAJR", "ZUHR", "MAGHRIB", "ISHA"]),
+    ...day("2026-11-22", ["FAJR", "ZUHR", "MAGHRIB"]),
+    ...day("2026-11-22", ["ASR"], true),
+    ...day("2026-11-24", ["FAJR"]),
+  ];
+  const ledger = kazaLedger(checks, "2026-11-24", label);
+  assert.deepEqual(ledger.days.map((row) => row.dateISO), ["2026-11-23", "2026-11-22", "2026-11-21", "2026-11-20"], "newest first, today left out, nothing before the first day");
+  assert.equal(ledger.owed, 5 + 1 + 1, "a whole empty day is five owed");
+  const marks = (iso: string) => Object.fromEntries(ledger.days.find((row) => row.dateISO === iso)!.marks.map((m) => [m.prayer, m.mark]));
+  assert.deepEqual(marks("2026-11-22"), { FAJR: "prayed", ZUHR: "prayed", ASR: "kaza", MAGHRIB: "prayed", ISHA: "owed" });
+  assert.equal(ledger.days.find((row) => row.dateISO === "2026-11-20")!.owed, 0);
+  assert.equal(ledger.days[0].label, "11-23");
+
+  // Making up the 22nd's Isha makes the day whole, and the town counts it.
+  const madeUp = [...checks, ...day("2026-11-22", ["ISHA"], true)];
+  assert.equal(kazaLedger(madeUp, "2026-11-24", label).owed, 6);
+  assert.ok(fullPrayerDays(madeUp).includes("2026-11-22"), "a day made up counts for the town");
+  assert.ok(!fullPrayerDays(checks).includes("2026-11-22"));
+
+  // Past the recent days, only a day that still owes or holds a kaza stays.
+  const old = kazaLedger(checks, "2026-11-24", label, 1);
+  assert.deepEqual(old.days.map((row) => row.dateISO), ["2026-11-23", "2026-11-22", "2026-11-21"], "the 20th was kept in full on its day");
+  assert.equal(old.owed, ledger.owed, "the count covers every day, shown or not");
+
+  // Nothing marked, or only today: nothing to make up.
+  assert.deepEqual(kazaLedger([], "2026-11-24", label), { owed: 0, days: [] });
+  assert.deepEqual(kazaLedger(day("2026-11-24", ["FAJR"]), "2026-11-24", label), { owed: 0, days: [] });
 });
 
 check("every recitation has its words, in all three, and the three asked for are there", () => {

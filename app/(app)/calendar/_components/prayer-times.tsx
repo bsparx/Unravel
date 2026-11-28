@@ -102,7 +102,7 @@ export function PrayerTimes({
                 ) : band.checked ? (
                   <span className="text-muted-foreground flex items-center gap-1 text-xs">
                     <Check className="size-3" aria-hidden />
-                    Prayed
+                    {band.kaza ? "Made up" : "Prayed"}
                   </span>
                 ) : null}
               </li>

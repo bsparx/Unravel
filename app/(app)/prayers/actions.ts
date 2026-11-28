@@ -6,15 +6,23 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { parseLocalDate } from "@/lib/dates";
 import type { PrayerKind } from "@/lib/generated/prisma/client";
-import { PRAYERS } from "@/lib/prayers";
+import { PRAYERS, currentPrayerDay } from "@/lib/prayers";
 
 /**
- * Check or uncheck one prayer of one cycle. The UI only offers the button
- * inside the prayer's window; this action trusts that gate but re-scopes
- * everything by userId regardless — the same rule as every other action.
+ * Check or uncheck one prayer of one day. Which kind of mark it is, the
+ * server decides from the day, never the client:
  *
- * Toggle, not set: a mis-tap on the wrong prayer shouldn't be permanent, and
- * the unique constraint makes the create side idempotent.
+ * - The day still open (today, or yesterday until its Isha closes): an
+ *   ordinary check, toggled. The UI only offers it once the prayer's window
+ *   has begun; this trusts that gate. A mis-tap shouldn't be permanent, and
+ *   the unique constraint makes the create side idempotent.
+ * - A closed day, on or after the first day anything was marked: a kaza,
+ *   the prayer made up. It counts for its day, so a missed day can be won
+ *   back any time. Tapping a kaza again takes it back; a prayer kept on its
+ *   own day is the record of that day and stays as it is.
+ * - A day not yet begun, or from before you began: nothing.
+ *
+ * Every write is scoped by userId, the same rule as every other action.
  */
 export async function togglePrayer(formData: FormData): Promise<void> {
   const user = await requireUser();
@@ -29,12 +37,36 @@ export async function togglePrayer(formData: FormData): Promise<void> {
     prayer: prayer as PrayerKind,
   };
 
-  // Delete first: un-checking is then one write, and only a check that
-  // wasn't there needs the second. `skipDuplicates` keeps a double tap from
-  // tripping the unique constraint.
-  const { count } = await prisma.prayerCheck.deleteMany({ where });
-  if (count === 0) {
-    await prisma.prayerCheck.createMany({ data: [where], skipDuplicates: true });
+  const open = await currentPrayerDay(user);
+  if (date.getTime() > open.getTime()) return;
+
+  if (date.getTime() === open.getTime()) {
+    // Delete first: un-checking is then one write, and only a check that
+    // wasn't there needs the second. `skipDuplicates` keeps a double tap from
+    // tripping the unique constraint.
+    const { count } = await prisma.prayerCheck.deleteMany({ where });
+    if (count === 0) {
+      await prisma.prayerCheck.createMany({ data: [where], skipDuplicates: true });
+    }
+  } else {
+    const [first, existing] = await Promise.all([
+      prisma.prayerCheck.findFirst({
+        where: { userId: user.id },
+        orderBy: { date: "asc" },
+        select: { date: true },
+      }),
+      prisma.prayerCheck.findUnique({
+        where: { userId_date_prayer: where },
+        select: { kaza: true },
+      }),
+    ]);
+    if (!first || date.getTime() < first.date.getTime()) return;
+
+    if (existing) {
+      if (existing.kaza) await prisma.prayerCheck.deleteMany({ where: { ...where, kaza: true } });
+    } else {
+      await prisma.prayerCheck.createMany({ data: [{ ...where, kaza: true }], skipDuplicates: true });
+    }
   }
 
   revalidatePath("/heart");

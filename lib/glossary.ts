@@ -79,8 +79,13 @@ export const GLOSSARY = {
   },
   prayer: {
     title: "The five prayers",
-    what: "Fajr, Zuhr, Asr, Maghrib and Isha, each with its window for your city. Mark each one as you pray it; one prayed after its window closes can still be marked, as late. The day counts once all five are marked, and turns over when Isha's window closes, half an hour before the next Fajr.",
+    what: "Fajr, Zuhr, Asr, Maghrib and Isha, each with its window for your city. Mark each one as you pray it; one prayed after its window closes can still be marked, as late. The day counts once all five are marked, and turns over when Isha's window closes, half an hour before the next Fajr. Every day's five are kept, and one missed can be made up later, as kaza.",
     why: "\"Prayer is light\" (Sahih Muslim 223). Five times a day, at set times, is what gives the day its shape; seeing them together makes the ones still to come easy to keep in mind.",
+  },
+  kaza: {
+    title: "Kaza",
+    what: "Making up a prayer missed on a past day. Pray it any time, then tap it here. It counts for the day it belongs to, so once all five of a day are in, that day lights the town again. Tap it again to take it back. Prayer is the one practice whose lost days can be won back; every other practice's missed day stays missed.",
+    why: "\"Whoever forgets a prayer, let him pray it when he remembers it\" (Sahih al-Bukhari 597, Sahih Muslim 684). A missed prayer stays owed until it's made up, so it's kept in view until it is.",
   },
   recitation: {
     title: "Daily recitation",

@@ -29,6 +29,7 @@ import {
   MINUTES_PER_DAY,
   PRAYER_LABELS,
   parseTimings,
+  prayerDayHasTurned,
   prayerWindows,
   shiftToZone,
   type PrayerTimings,
@@ -60,6 +61,8 @@ export type PrayerBand = {
   /** The day the prayer belongs to — the check button writes against this. */
   ownerISO: string;
   checked: boolean;
+  /** Made up after its day closed, rather than prayed on it. */
+  kaza: boolean;
   /** Yesterday's Isha, still running into this morning. No check button. */
   continuation: boolean;
 };
@@ -322,10 +325,9 @@ export async function getPrayerCycle(
   const todayInZone = toZoneTimings(todayTimings, today, timeZone);
   const nowMinLocal = minuteOfDayLocal(timeZone, now);
 
-  const cycle =
-    nowMinLocal < todayInZone.fajr - CUTOFF_MINUTES
-      ? addDays(today, -1)
-      : today;
+  const cycle = prayerDayHasTurned(nowMinLocal, todayInZone.fajr)
+    ? today
+    : addDays(today, -1);
   const cycleISO = toISODate(cycle);
   const cycleTimings = times.get(cycleISO);
   if (!cycleTimings) return null;
@@ -372,6 +374,25 @@ export async function getPrayerCycle(
 }
 
 /**
+ * The prayer day still open: today once it has turned (30 minutes before
+ * its Fajr), yesterday until then. Every day before it is closed, and a
+ * prayer marked against one is a kaza. With no timings to tell, it's today.
+ * Cheaper than `getPrayerCycle`: one day's timings, and no checks.
+ */
+export async function currentPrayerDay(
+  user: Pick<User, "timezone" | "prayerCity">,
+  now: Date = new Date(),
+): Promise<Date> {
+  const today = todayLocal(user.timezone, now);
+  const { timings } = await getUserTimings(user, [today]);
+  const todayTimings = timings.get(toISODate(today));
+  if (!todayTimings) return today;
+  return prayerDayHasTurned(minuteOfDayLocal(user.timezone, now), todayTimings.fajr)
+    ? today
+    : addDays(today, -1);
+}
+
+/**
  * The tinted bands for each day in `[start, start + days)`, keyed by ISO date.
  * Each day's bands are its own five windows (Isha clipped at midnight) plus
  * the overnight continuation of yesterday's Isha in the early morning.
@@ -391,8 +412,9 @@ export async function getPrayerBands(
     }),
   ]);
   if (times.size === 0) return {};
-  const checkedKeys = new Set(
-    checks.map((check) => `${toISODate(check.date)}|${check.prayer}`),
+  // Each check by day and prayer, holding whether it was a kaza.
+  const checkedKeys = new Map(
+    checks.map((check) => [`${toISODate(check.date)}|${check.prayer}`, check.kaza]),
   );
 
   const byISO: Record<string, PrayerBand[]> = {};
@@ -420,6 +442,7 @@ export async function getPrayerBands(
         endMin,
         ownerISO: iso,
         checked: checkedKeys.has(`${iso}|${window.prayer}`),
+        kaza: checkedKeys.get(`${iso}|${window.prayer}`) ?? false,
         continuation: false,
       });
     }
@@ -437,6 +460,7 @@ export async function getPrayerBands(
           endMin: contEnd,
           ownerISO: prevISO,
           checked: checkedKeys.has(`${prevISO}|ISHA`),
+          kaza: checkedKeys.get(`${prevISO}|ISHA`) ?? false,
           continuation: true,
         });
       }

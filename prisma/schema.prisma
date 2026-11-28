@@ -919,6 +919,11 @@ model PrayerCheck {
   /// Isha of day D is checkable until Fajr(D+1) − 30, past midnight).
   date   DateTime   @db.Date
   prayer PrayerKind
+  /// Kaza: made up after its day had closed. It counts for its day like any
+  /// other check, so a missed day can be made whole again; the flag keeps
+  /// the record honest about when it was prayed. Set by the server, never
+  /// the client (app/(app)/prayers/actions.ts).
+  kaza   Boolean    @default(false)
 
   checkedAt DateTime @default(now())
   createdAt DateTime @default(now())
