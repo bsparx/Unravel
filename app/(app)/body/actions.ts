@@ -21,6 +21,16 @@ function revalidateExercises() {
   revalidatePath("/body");
 }
 
+/** What the generator reads from each catalog exercise. */
+const POOL_FIELDS = {
+  id: true,
+  equipment: true,
+  goal: true,
+  type: true,
+  difficulty: true,
+  bodyParts: true,
+} as const;
+
 /** Name the exact days, then generate and persist the routine. */
 export async function createRoutine(
   previous: ActionState,
@@ -36,7 +46,7 @@ export async function createRoutine(
     };
   }
 
-  const { daysPerWeek, days, counts, equipment, difficulty, dayTypes } =
+  const { daysPerWeek, days, counts, equipment, difficulty, dayTypes, focusParts } =
     parsed.data;
   if (days.length !== daysPerWeek) {
     return {
@@ -48,7 +58,7 @@ export async function createRoutine(
 
   const exercises = await prisma.exercise.findMany({
     where: { active: true },
-    select: { id: true, equipment: true, goal: true, type: true, difficulty: true },
+    select: POOL_FIELDS,
     orderBy: { sortOrder: "asc" },
   });
 
@@ -59,7 +69,18 @@ export async function createRoutine(
     exercises,
     equipment: equipment === "MIX" ? null : equipment,
     difficulty,
+    focus: focusParts,
   });
+
+  // The builder only offers parts the chosen equipment reaches, so this is a
+  // crafted request or a catalog that changed under an open dialog.
+  if (slots.length === 0) {
+    return {
+      status: "error",
+      message: "Nothing in that catalog works those body parts — pick others.",
+      fieldErrors: { focusParts: "Nothing in that catalog works those body parts." },
+    };
+  }
 
   await prisma.exerciseRoutine.create({
     data: {
@@ -67,6 +88,7 @@ export async function createRoutine(
       name: "Weekly routine",
       equipment,
       difficulty,
+      focusParts,
       daysOfWeek: days,
       dayTypes: dayTypes ?? autoDayTypes(days),
       exercises: {
@@ -168,7 +190,7 @@ export async function regenerateRoutine(
     }),
     prisma.exercise.findMany({
       where: { active: true },
-      select: { id: true, equipment: true, goal: true, type: true, difficulty: true },
+      select: POOL_FIELDS,
       orderBy: { sortOrder: "asc" },
     }),
   ]);
@@ -208,6 +230,8 @@ export async function regenerateRoutine(
     // The intensity the week was built at is part of the plan: regeneration
     // keeps drawing at the same level the person chose.
     difficulty: routine.difficulty,
+    // And so is the focus: a chest-and-glutes week regenerates as one.
+    focus: routine.focusParts,
     variant,
     pinned,
     // Push what's on screen down the ranking, so consecutive clicks walk the
@@ -232,18 +256,38 @@ export async function regenerateRoutine(
     const key = `${slot.dayOfWeek}:${slot.position}`;
     return !pinnedKeys.has(key) && before.get(key) !== slot.exerciseId;
   });
+  // A day the generator couldn't fill to its old count — the catalog shrank,
+  // and one day never carries the same exercise twice — loses the slots it
+  // has nothing distinct for, rather than keeping a stale pick that might
+  // now duplicate one of the new ones.
+  const generatedKeys = new Set(
+    slots.map((slot) => `${slot.dayOfWeek}:${slot.position}`),
+  );
+  const dropped = routine.exercises.filter((slot) => {
+    const key = `${slot.dayOfWeek}:${slot.position}`;
+    return !pinnedKeys.has(key) && !generatedKeys.has(key);
+  });
   const moved = changed.length;
 
-  if (changed.length > 0) {
+  if (changed.length > 0 || dropped.length > 0) {
     await prisma.$transaction(async (tx) => {
+      if (dropped.length > 0) {
+        await tx.routineExercise.deleteMany({
+          where: { id: { in: dropped.map((slot) => slot.id) } },
+        });
+      }
       for (const slot of changed) {
-        await tx.routineExercise.updateMany({
-          where: {
-            routineId: routine.id,
-            dayOfWeek: slot.dayOfWeek,
-            position: slot.position,
-          },
-          data: { exerciseId: slot.exerciseId },
+        const where = {
+          routineId: routine.id,
+          dayOfWeek: slot.dayOfWeek,
+          position: slot.position,
+        };
+        // A position can be new when a pinned slot sits past an earlier
+        // dropped one; the unique key makes this an insert-or-update.
+        await tx.routineExercise.upsert({
+          where: { routineId_dayOfWeek_position: where },
+          create: { ...where, exerciseId: slot.exerciseId },
+          update: { exerciseId: slot.exerciseId },
         });
       }
     });

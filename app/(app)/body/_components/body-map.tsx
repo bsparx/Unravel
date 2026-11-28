@@ -35,26 +35,35 @@ const FULL_BODY = "FULL_BODY";
  * The two figures are peers rather than a pair of views onto one thing: a
  * muscle lives on exactly one side (except the deltoids, which the catalog
  * treats as a single `SHOULDERS` code and both figures therefore offer).
+ *
+ * Selection is a set, so the same figure serves the catalog (one muscle at a
+ * time — the caller keeps the set to one) and the routine builder (as many
+ * as the week should be built around). Each tap toggles one part.
  */
 export function BodyMap({
   side,
   selected,
-  onSelect,
+  onToggle,
   counts,
-  hovered,
+  hovered = null,
+  compact = false,
 }: {
   side: "front" | "back";
-  /** The currently filtered `BodyPart` code, or null. */
-  selected: string | null;
-  onSelect: (part: string | null) => void;
-  /** How many catalog exercises target each part. */
+  /** The selected `BodyPart` codes. */
+  selected: readonly string[];
+  /** A muscle was tapped: add it to the selection, or take it out. */
+  onToggle: (part: string) => void;
+  /** How many catalog exercises target each part. Zero draws it inert. */
   counts: Record<string, number>;
   /** The exercise being pointed at elsewhere on the page. */
-  hovered: HoveredExercise;
+  hovered?: HoveredExercise;
+  /** A smaller figure, for a dialog rather than a page column. */
+  compact?: boolean;
 }) {
   const titleId = useId();
   const front = side === "front";
   const regions = front ? FRONT_REGIONS : BACK_REGIONS;
+  const chosen = new Set(selected);
 
   const lit = new Set(
     hovered === null
@@ -77,7 +86,10 @@ export function BodyMap({
         viewBox={VIEW_BOX}
         role="group"
         aria-labelledby={titleId}
-        className="h-auto w-full max-w-[15rem] overflow-visible"
+        className={cn(
+          "h-auto w-full overflow-visible",
+          compact ? "max-w-[6.5rem]" : "max-w-[15rem]",
+        )}
       >
         <title id={titleId}>{front ? "Front of the body" : "Back of the body"}</title>
 
@@ -101,7 +113,7 @@ export function BodyMap({
 
         {[...byPart.entries()].map(([part, paths]) => {
           const count = counts[part] ?? 0;
-          const isSelected = selected === part;
+          const isSelected = chosen.has(part);
           const isLit = lit.has(part);
           const label = bodyPartLabel(part);
 
@@ -125,11 +137,11 @@ export function BodyMap({
               tabIndex={0}
               aria-pressed={isSelected}
               aria-label={`${label} — ${count} ${count === 1 ? "exercise" : "exercises"}`}
-              onClick={() => onSelect(isSelected ? null : part)}
+              onClick={() => onToggle(part)}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" && event.key !== " ") return;
                 event.preventDefault();
-                onSelect(isSelected ? null : part);
+                onToggle(part);
               }}
               className={cn(
                 "cursor-pointer outline-none transition-[fill,stroke] duration-200",

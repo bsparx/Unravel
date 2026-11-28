@@ -118,6 +118,7 @@ export async function updateSettings(
       bodyExercisesSceneEnabled: input.bodyExercisesSceneEnabled,
       bodyFastingSceneEnabled: input.bodyFastingSceneEnabled,
       endingSummaryEnabled: input.endingSummaryEnabled,
+      statsWindowDays: input.statsWindowDays,
       fastKind: input.fastKind,
       fastEatStart: input.fastEatStart,
       fastEatEnd: input.fastEatEnd,

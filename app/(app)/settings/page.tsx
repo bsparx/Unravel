@@ -3,6 +3,7 @@ import { supportedTimeZones } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { normalizeFastDays, normalizeWindow } from "@/lib/fasting";
 import { clampCount, templateOrDefault } from "@/lib/practices";
+import { normalizeStatsWindowDays } from "@/lib/stats-summary";
 
 import { DesktopTokensSection } from "./_components/desktop-tokens-section";
 import { SettingsForm } from "./_components/settings-form";
@@ -92,6 +93,7 @@ export default async function SettingsPage() {
           bodyExercisesSceneEnabled: user.bodyExercisesSceneEnabled,
           bodyFastingSceneEnabled: user.bodyFastingSceneEnabled,
           endingSummaryEnabled: user.endingSummaryEnabled,
+          statsWindowDays: normalizeStatsWindowDays(user.statsWindowDays),
           fastKind: user.fastKind,
           fastEatStart: window.eatStart,
           fastEatEnd: window.eatEnd,

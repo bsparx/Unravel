@@ -26,6 +26,7 @@ import {
 } from "@/lib/timer-math";
 import { MAX_REMIND_DAYS } from "@/lib/subscriptions";
 import { DISPUTATION_MAX } from "@/lib/disputation";
+import { FOCUS_BODY_PARTS } from "@/lib/exercise-routine";
 import { DUMP_KINDS, DUMP_MAX_CHARS, DUMP_MAX_TASKS, DUMP_TASK_CHARS } from "@/lib/brain-dump";
 import {
   ENDING_SUMMARY_MAX_CHARS,
@@ -33,6 +34,10 @@ import {
   MISSED_NOTE_MAX_CHARS,
   parseMissedNotes,
 } from "@/lib/ending-summary";
+import {
+  DEFAULT_STATS_WINDOW_DAYS,
+  STATS_WINDOW_OPTIONS,
+} from "@/lib/stats-summary";
 import { WOOP_MAX } from "@/lib/woop";
 import {
   PRACTICE_MAX_COUNT,
@@ -636,6 +641,14 @@ export const settingsSchema = z.object({
   bodyExercisesSceneEnabled: z.coerce.boolean().default(true),
   bodyFastingSceneEnabled: z.coerce.boolean().default(true),
   endingSummaryEnabled: z.coerce.boolean().default(false),
+  statsWindowDays: z.coerce
+    .number()
+    .int()
+    .refine(
+      (days) => STATS_WINDOW_OPTIONS.some((opt) => opt.days === days),
+      "Pick 1, 2, 3, or 4 weeks.",
+    )
+    .default(DEFAULT_STATS_WINDOW_DAYS),
   fastKind: z.enum(["INTERMITTENT", "ISLAMIC"]).default("INTERMITTENT"),
   fastEatStart: windowMinute.default(720),
   fastEatEnd: windowMinute.default(1200),
@@ -1338,6 +1351,12 @@ export const routineDaysSchema = z
      * for a crafted POST that never answered the question. */
     difficulty: z.enum(["EASY", "CHALLENGING"]).default("EASY"),
     dayTypes: z.array(z.enum(["STANDARD", "FLOW", "RECOVERY"])).optional(),
+    /** The body parts the week is built around. None => the whole body. */
+    focusParts: z
+      .array(z.enum(FOCUS_BODY_PARTS))
+      .max(FOCUS_BODY_PARTS.length)
+      .default([])
+      .transform((parts) => [...new Set(parts)]),
   })
   .superRefine((value, ctx) => {
     if (value.days.length !== value.daysPerWeek) {

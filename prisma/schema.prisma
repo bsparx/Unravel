@@ -404,6 +404,11 @@ model User {
   // reflection prompts — and completing it counts as a daily habit in /stats.
   endingSummaryEnabled      Boolean  @default(false)
 
+  // Statistics (/stats on web). How many days each rolling window covers:
+  // 7 (1 week, default), 14 (2 weeks), 21 (3 weeks), or 28 (4 weeks).
+  // The Ubuntu desktop companion keeps its own fixed 14-day view.
+  statsWindowDays           Int      @default(7)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1669,6 +1674,13 @@ model ExerciseRoutine {
   /// drawing at this level. Existing routines read as CHALLENGING — the
   /// migration backfills it that way on purpose.
   difficulty RoutineDifficulty @default(CHALLENGING)
+
+  /// The body parts the week is built around. Every generated slot works at
+  /// least one of them, and regeneration keeps drawing from the same focus.
+  /// Empty means the whole body — the corrective catalog as is, which is how
+  /// every routine built before focus existed reads. Never FULL_BODY: it
+  /// isn't a place on the body. A manual swap may still reach outside it.
+  focusParts BodyPart[] @default([])
 
   /// 0 = Sunday .. 6 = Saturday. Length 3, 4, 5 or 6 — the whole point of the
   /// builder is that the person picks the exact days.

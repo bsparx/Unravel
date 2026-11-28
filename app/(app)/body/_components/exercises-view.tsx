@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { WEEKDAYS } from "@/lib/dates";
 import {
   EQUIPMENT_LABELS,
+  focusPhrase,
   ROUTINE_EQUIPMENT_LABELS,
 } from "@/lib/exercise-labels";
 import {
@@ -42,6 +43,7 @@ export function ExercisesView({
   routineId,
   equipment,
   difficulty,
+  focusParts,
   daysOfWeek,
   dayTypes,
   slots,
@@ -55,6 +57,8 @@ export function ExercisesView({
   routineId: string | null;
   equipment: "YOGA" | "DUMBBELL" | "MIX";
   difficulty: RoutineDifficulty;
+  /** The body parts the routine is built around; empty is the whole body. */
+  focusParts: string[];
   daysOfWeek: number[];
   dayTypes: RoutineDayType[];
   slots: RoutineSlot[];
@@ -107,6 +111,7 @@ export function ExercisesView({
               {daysOfWeek.length} days a week · {daysLabel} ·{" "}
               {ROUTINE_EQUIPMENT_LABELS[equipment]} ·{" "}
               {difficulty === "EASY" ? "gentle, easy exercises" : "challenging"} ·{" "}
+              {focusParts.length > 0 && <>built around {focusPhrase(focusParts)} · </>}
               {EQUIPMENT_LABELS.YOGA.toLowerCase()} {week.yoga} /{" "}
               {EQUIPMENT_LABELS.DUMBBELL.toLowerCase()} {week.dumbbell}
             </p>
@@ -118,6 +123,7 @@ export function ExercisesView({
             routineId={routineId!}
             equipment={equipment}
             difficulty={difficulty}
+            focusParts={focusParts}
             daysOfWeek={daysOfWeek}
             dayTypes={dayTypes}
             slots={slots}
@@ -131,7 +137,7 @@ export function ExercisesView({
           <EmptyState
             icon={Sparkles}
             title="No routine yet"
-            description="Build a weekly plan: pick 1 to 7 days, name the exact days, choose yoga, dumbbells or both, say whether you want it gentle or challenging, and set how many exercises each day carries (1–5)."
+            description="Build a weekly plan: pick 1 to 7 days, name the exact days, choose yoga, dumbbells or both, say whether you want it gentle or challenging, pick the body parts to work (or the whole body), and set how many exercises each day carries (1–5)."
             action={
               <Button type="button" onClick={() => setBuilding(true)}>
                 <Plus className="size-4" aria-hidden />

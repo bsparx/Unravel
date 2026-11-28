@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { WEEKDAYS } from "@/lib/dates";
 import {
+  focusPhrase,
   ROUTINE_DAY_TYPE_LABELS,
   ROUTINE_DIFFICULTY_LABELS,
   ROUTINE_EQUIPMENT_LABELS,
@@ -55,6 +56,7 @@ export function RoutineWeek({
   routineId,
   equipment,
   difficulty,
+  focusParts,
   daysOfWeek,
   dayTypes,
   slots,
@@ -67,6 +69,8 @@ export function RoutineWeek({
   routineId: string;
   equipment: "YOGA" | "DUMBBELL" | "MIX";
   difficulty: RoutineDifficulty;
+  /** The body parts the week is built around; empty is the whole body. */
+  focusParts: string[];
   daysOfWeek: number[];
   /** Index-aligned with `daysOfWeek`, as stored on the routine. */
   dayTypes: RoutineDayType[];
@@ -328,7 +332,9 @@ export function RoutineWeek({
         <p className="text-muted-foreground text-label">
           {pinned > 0
             ? `${pinned} pinned — Regenerate reshuffles the rest.`
-            : `Regenerate draws a fresh week from the ${ROUTINE_DIFFICULTY_LABELS[difficulty]} ${ROUTINE_EQUIPMENT_LABELS[equipment]} catalog.`}
+            : `Regenerate draws a fresh week from the ${ROUTINE_DIFFICULTY_LABELS[difficulty]} ${ROUTINE_EQUIPMENT_LABELS[equipment]} catalog${
+                focusParts.length > 0 ? `, every move working ${focusPhrase(focusParts)}` : ""
+              }.`}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -382,8 +388,10 @@ export function RoutineWeek({
             equipment: swapping.exercise.equipment,
             goal: swapping.exercise.goal,
             difficulty: swapping.exercise.difficulty,
+            bodyParts: swapping.exercise.bodyParts,
           }}
           catalog={catalog}
+          focus={focusParts}
           onClose={() => setSwapping(null)}
         />
       )}

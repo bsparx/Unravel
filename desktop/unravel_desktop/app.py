@@ -616,7 +616,8 @@ class UnravelApplication(Adw.Application):
             except UnauthorizedError as err:
                 GLib.idle_add(self._handle_unauthorized, str(err))
             except ApiError as err:
-                GLib.idle_add(lambda: self.win and self.win.day_view.set_error(str(err)))
+                message = str(err)
+                GLib.idle_add(lambda message=message: self.win and self.win.day_view.set_error(message))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -1184,7 +1185,8 @@ class UnravelApplication(Adw.Application):
             except UnauthorizedError as err:
                 GLib.idle_add(self._handle_unauthorized, str(err))
             except ApiError as err:
-                GLib.idle_add(lambda: self.win and self.win.toast(str(err)))
+                message = str(err)
+                GLib.idle_add(lambda message=message: self.win and self.win.toast(message))
 
         threading.Thread(target=worker, daemon=True).start()
 

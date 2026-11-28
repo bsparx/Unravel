@@ -34,6 +34,7 @@ import {
   completionLevel,
   filterSelectedIds,
   orderedWeekdayLabels,
+  statsWindowLabels,
   summarizeDay,
   summarizeRange,
   type StatsDayRecord,
@@ -89,6 +90,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
   const selectedDay = selectedIndex >= 0 ? data.days[selectedIndex] : null;
 
   const isFiltered = selectedIds.size < data.items.length;
+  const labels = statsWindowLabels(data.windowDays);
 
   const prevHref = `/stats?end=${data.prevEndISO}`;
   const nextHref =
@@ -106,7 +108,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
           <h1 className="font-display text-display">Statistics</h1>
           <p className="mt-1 text-label text-muted-foreground">
             {data.isLatest
-              ? "Last 2 weeks of habits, mind & heart, and productive time."
+              ? `${labels.latest} of habits, mind & heart, and productive time.`
               : `${data.windowLabel} — tap any day for details.`}
           </p>
         </div>
@@ -118,7 +120,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
               variant="outline"
               className="min-h-11 rounded-[13px] border-border/70 bg-card/80 px-3.5"
             >
-              <Link href="/stats">Last 2 weeks</Link>
+              <Link href="/stats">{labels.latest}</Link>
             </Button>
           )}
 
@@ -187,7 +189,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
             {selectedIds.size === 0 ? (
               "Select habits or practices above to track them here."
             ) : rangeSummary.active === 0 ? (
-              "No selected habits were active in these two weeks."
+              `No selected habits were active in ${labels.period}.`
             ) : (
               <>
                 {data.isLatest && rangeSummary.todayActive > 0 && (
@@ -232,7 +234,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
             {rangeSummary.totalProductiveSeconds === 0 ? (
               data.isLatest
                 ? "Run a timer, log time, or complete a mind/heart practice to see it here."
-                : "No productive time was tracked during these two weeks."
+                : `No productive time was tracked during ${labels.period}.`
             ) : (
               <>
                 {data.isLatest && (
@@ -269,7 +271,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
         </div>
       </section>
 
-      {/* Main 2-Week Overview Stage */}
+      {/* Main Overview Stage */}
       <section
         className="animate-rise rounded-[26px] border border-[var(--card-edge)] bg-card p-5 shadow-[var(--card-shadow)] sm:p-7"
         style={{ animationDelay: "50ms" }}
@@ -277,7 +279,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-[22px] leading-tight font-medium">
-              {data.isLatest ? "Last 2 weeks" : data.windowLabel}
+              {data.isLatest ? labels.latest : data.windowLabel}
             </h2>
             <p className="mt-0.5 text-label text-muted-foreground">
               {data.isLatest ? `${data.windowLabel} · ` : ""}Tap any day for
@@ -321,7 +323,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
           </div>
         </div>
 
-        {/* CALENDAR VIEW — 2 tidy weeks aligned to user.weekStart */}
+        {/* CALENDAR VIEW — rolling window aligned to user.weekStart */}
         {viewMode === "calendar" ? (
           <div className="space-y-5">
             <div>
@@ -481,7 +483,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
 
             <CompletionLegend />
 
-            {/* On phones, show the clean 14-day rows right below the compact grid */}
+            {/* On phones, show the clean day rows right below the compact grid */}
             <div className="border-t border-border/50 pt-4 sm:hidden">
               <DayRowsList
                 days={daysNewestFirst}
@@ -491,7 +493,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
             </div>
           </div>
         ) : (
-          /* LIST VIEW — all 14 days, newest first */
+          /* LIST VIEW — all days in the window, newest first */
           <DayRowsList
             days={daysNewestFirst}
             daySummaries={daySummaries}
@@ -499,9 +501,9 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
           />
         )}
 
-        {/* Explicit window navigation links (Previous 2 weeks / Next 2 weeks) */}
+        {/* Explicit window navigation links */}
         <nav
-          aria-label="Browse earlier weeks"
+          aria-label="Browse earlier windows"
           className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-5"
         >
           <Button
@@ -512,7 +514,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
           >
             <Link href={prevHref}>
               <ArrowLeft className="size-4" aria-hidden />
-              Previous 2 weeks
+              {labels.prev}
             </Link>
           </Button>
 
@@ -528,9 +530,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
               className="-mr-2 rounded-xl text-foreground hover:bg-muted"
             >
               <Link href={nextHref}>
-                {data.nextEndISO === "latest"
-                  ? "Last 2 weeks"
-                  : "Next 2 weeks"}
+                {data.nextEndISO === "latest" ? labels.latest : labels.next}
                 <ArrowRight className="size-4" aria-hidden />
               </Link>
             </Button>
@@ -540,16 +540,24 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
         </nav>
       </section>
 
-      {/* Quiet footer link to deeper per-habit streaks & charts */}
+      {/* Quiet footer links to Settings range & deeper per-habit streaks */}
       <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 px-1 text-label text-muted-foreground">
         <span>Off-days for a habit are never deducted from that day.</span>
-        <Link
-          href="/habits/stats"
-          className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
-        >
-          Habit trends
-          <ArrowRight className="size-3.5" aria-hidden />
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/settings#stats"
+            className="inline-flex shrink-0 items-center gap-1 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Change range
+          </Link>
+          <Link
+            href="/habits/stats"
+            className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            Habit trends
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </div>
       </footer>
 
       {/* Day Details Sheet */}

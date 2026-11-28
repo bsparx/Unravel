@@ -255,7 +255,10 @@ import { breaksWorthReporting, summariseBreaks } from "@/lib/break-stats";
 import { balanceRatio, describeBalance, recoveryShare } from "@/lib/balance";
 import {
   autoDayTypes,
+  FOCUS_BODY_PARTS,
+  focusHits,
   generateRoutine,
+  reachablePool,
   summarizeWeek,
   type PinnedSlot,
   type PoolExercise,
@@ -360,9 +363,13 @@ import {
 import {
   calendarWeeks,
   completionLevel,
+  DEFAULT_STATS_WINDOW_DAYS,
+  DESKTOP_STATS_WINDOW_DAYS,
   filterSelectedIds,
+  normalizeStatsWindowDays,
   orderedWeekdayLabels,
   resolveStatsWindow,
+  statsWindowLabels,
   summarizeDay,
   summarizeRange,
   WINDOW_DAYS,
@@ -2154,69 +2161,69 @@ check("there is no story in a handful of breaks that behaved", () => {
 
 /** The 63 seeded exercises, in the shape the generator consumes. */
 const EXERCISES: PoolExercise[] = [
-  { id: "bridge", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "low-lunge", equipment: "YOGA", goal: "HIP_FLEXOR_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "pelvic-tilts", equipment: "YOGA", goal: "POSTURE_AWARENESS", type: "MOBILITY", difficulty: "EASY" },
-  { id: "cat-cow", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY" },
-  { id: "bird-dog", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "locust", equipment: "YOGA", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "boat", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "HARD" },
-  { id: "reclined-twist", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY" },
-  { id: "childs", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY" },
-  { id: "down-dog", equipment: "YOGA", goal: "HAMSTRING_LENGTH", type: "MOBILITY", difficulty: "MODERATE" },
-  { id: "cobra", equipment: "YOGA", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "thread-needle", equipment: "YOGA", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "puppy", equipment: "YOGA", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "cow-face", equipment: "YOGA", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "MODERATE" },
-  { id: "eagle", equipment: "YOGA", goal: "UPPER_BACK_STRENGTH", type: "MOBILITY", difficulty: "MODERATE" },
-  { id: "forward-fold", equipment: "YOGA", goal: "HAMSTRING_LENGTH", type: "MOBILITY", difficulty: "EASY" },
-  { id: "db-glute-bridge", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "db-single-bridge", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "HARD" },
-  { id: "db-hip-thrust", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-rdl", equipment: "DUMBBELL", goal: "HAMSTRING_LENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-goblet", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-dead-bug", equipment: "DUMBBELL", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-hip-ext", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-reverse-lunge", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-farmer", equipment: "DUMBBELL", goal: "POSTURE_AWARENESS", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-row", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-one-arm-row", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-reverse-fly", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-y-raise", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "db-t-raise", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "db-ytw", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "db-pullover", equipment: "DUMBBELL", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "chin-tuck", equipment: "YOGA", goal: "NECK_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "deep-neck-hold", equipment: "YOGA", goal: "NECK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "upper-trap-stretch", equipment: "YOGA", goal: "NECK_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "levator-stretch", equipment: "YOGA", goal: "NECK_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "calf-stretch", equipment: "YOGA", goal: "CALF_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "soleus-stretch", equipment: "YOGA", goal: "CALF_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "wrist-ext-stretch", equipment: "YOGA", goal: "WRIST_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "wrist-flex-stretch", equipment: "YOGA", goal: "WRIST_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "chair", equipment: "YOGA", goal: "LEG_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "warrior-2", equipment: "YOGA", goal: "LEG_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "high-lunge", equipment: "YOGA", goal: "LEG_STRENGTH", type: "STRENGTH", difficulty: "HARD" },
-  { id: "garland", equipment: "YOGA", goal: "ANKLE_MOBILITY", type: "MOBILITY", difficulty: "HARD" },
-  { id: "plank", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "side-plank", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "chaturanga", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "HARD" },
-  { id: "dolphin", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "HARD" },
-  { id: "tree", equipment: "YOGA", goal: "BALANCE", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "warrior-3", equipment: "YOGA", goal: "BALANCE", type: "STRENGTH", difficulty: "HARD" },
-  { id: "side-leg-raise", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "wide-fold", equipment: "YOGA", goal: "HIP_MOBILITY", type: "MOBILITY", difficulty: "MODERATE" },
-  { id: "calf-raise", equipment: "YOGA", goal: "CALF_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "sun-salutation", equipment: "YOGA", goal: "CARDIO", type: "FLOW", difficulty: "MODERATE" },
-  { id: "bridge-march", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE" },
-  { id: "legs-up-wall", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY" },
-  { id: "figure-4", equipment: "YOGA", goal: "HIP_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "happy-baby", equipment: "YOGA", goal: "HIP_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "wall-angels", equipment: "YOGA", goal: "POSTURE_AWARENESS", type: "MOBILITY", difficulty: "EASY" },
-  { id: "ankle-circles", equipment: "YOGA", goal: "ANKLE_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
-  { id: "wall-pushup", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "EASY" },
-  { id: "gentle-flow", equipment: "YOGA", goal: "CARDIO", type: "FLOW", difficulty: "EASY" },
-  { id: "db-chest-opener", equipment: "DUMBBELL", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY" },
+  { id: "bridge", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["GLUTES", "HAMSTRINGS", "LOWER_BACK"] },
+  { id: "low-lunge", equipment: "YOGA", goal: "HIP_FLEXOR_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["HIP_FLEXORS", "QUADS", "GLUTES"] },
+  { id: "pelvic-tilts", equipment: "YOGA", goal: "POSTURE_AWARENESS", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CORE", "LOWER_BACK"] },
+  { id: "cat-cow", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["SPINE", "CORE", "LOWER_BACK"] },
+  { id: "bird-dog", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["CORE", "GLUTES", "LOWER_BACK"] },
+  { id: "locust", equipment: "YOGA", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["GLUTES", "HAMSTRINGS", "UPPER_BACK", "LOWER_BACK"] },
+  { id: "boat", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "HARD", bodyParts: ["CORE", "HIP_FLEXORS"] },
+  { id: "reclined-twist", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["LOWER_BACK", "SPINE"] },
+  { id: "childs", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["LOWER_BACK", "HIP_FLEXORS", "SHOULDERS"] },
+  { id: "down-dog", equipment: "YOGA", goal: "HAMSTRING_LENGTH", type: "MOBILITY", difficulty: "MODERATE", bodyParts: ["SHOULDERS", "HAMSTRINGS", "UPPER_BACK"] },
+  { id: "cobra", equipment: "YOGA", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["UPPER_BACK", "CHEST", "LOWER_BACK"] },
+  { id: "thread-needle", equipment: "YOGA", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS", "CHEST"] },
+  { id: "puppy", equipment: "YOGA", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CHEST", "SHOULDERS", "UPPER_BACK"] },
+  { id: "cow-face", equipment: "YOGA", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "MODERATE", bodyParts: ["SHOULDERS", "UPPER_BACK", "CHEST"] },
+  { id: "eagle", equipment: "YOGA", goal: "UPPER_BACK_STRENGTH", type: "MOBILITY", difficulty: "MODERATE", bodyParts: ["SHOULDERS", "UPPER_BACK"] },
+  { id: "forward-fold", equipment: "YOGA", goal: "HAMSTRING_LENGTH", type: "MOBILITY", difficulty: "EASY", bodyParts: ["HAMSTRINGS", "LOWER_BACK"] },
+  { id: "db-glute-bridge", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["GLUTES", "HAMSTRINGS", "CORE"] },
+  { id: "db-single-bridge", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "HARD", bodyParts: ["GLUTES", "HAMSTRINGS", "CORE"] },
+  { id: "db-hip-thrust", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["GLUTES", "HAMSTRINGS"] },
+  { id: "db-rdl", equipment: "DUMBBELL", goal: "HAMSTRING_LENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["HAMSTRINGS", "GLUTES", "LOWER_BACK"] },
+  { id: "db-goblet", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["GLUTES", "QUADS", "CORE"] },
+  { id: "db-dead-bug", equipment: "DUMBBELL", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["CORE", "HIP_FLEXORS"] },
+  { id: "db-hip-ext", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["GLUTES", "HAMSTRINGS"] },
+  { id: "db-reverse-lunge", equipment: "DUMBBELL", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["GLUTES", "QUADS", "CORE"] },
+  { id: "db-farmer", equipment: "DUMBBELL", goal: "POSTURE_AWARENESS", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["FULL_BODY", "CORE", "SHOULDERS"] },
+  { id: "db-row", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["UPPER_BACK", "SHOULDERS"] },
+  { id: "db-one-arm-row", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["UPPER_BACK", "CORE"] },
+  { id: "db-reverse-fly", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["UPPER_BACK", "SHOULDERS"] },
+  { id: "db-y-raise", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS"] },
+  { id: "db-t-raise", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS"] },
+  { id: "db-ytw", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["UPPER_BACK", "SHOULDERS"] },
+  { id: "db-pullover", equipment: "DUMBBELL", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CHEST", "FULL_BODY", "CORE"] },
+  { id: "chin-tuck", equipment: "YOGA", goal: "NECK_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["NECK"] },
+  { id: "deep-neck-hold", equipment: "YOGA", goal: "NECK_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["NECK"] },
+  { id: "upper-trap-stretch", equipment: "YOGA", goal: "NECK_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["NECK", "SHOULDERS"] },
+  { id: "levator-stretch", equipment: "YOGA", goal: "NECK_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["NECK", "UPPER_BACK"] },
+  { id: "calf-stretch", equipment: "YOGA", goal: "CALF_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CALVES"] },
+  { id: "soleus-stretch", equipment: "YOGA", goal: "CALF_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CALVES"] },
+  { id: "wrist-ext-stretch", equipment: "YOGA", goal: "WRIST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["FOREARMS"] },
+  { id: "wrist-flex-stretch", equipment: "YOGA", goal: "WRIST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["FOREARMS"] },
+  { id: "chair", equipment: "YOGA", goal: "LEG_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["QUADS", "GLUTES", "CORE", "UPPER_BACK"] },
+  { id: "warrior-2", equipment: "YOGA", goal: "LEG_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["QUADS", "GLUTES", "ADDUCTORS", "SHOULDERS"] },
+  { id: "high-lunge", equipment: "YOGA", goal: "LEG_STRENGTH", type: "STRENGTH", difficulty: "HARD", bodyParts: ["QUADS", "GLUTES", "HIP_FLEXORS", "CORE"] },
+  { id: "garland", equipment: "YOGA", goal: "ANKLE_MOBILITY", type: "MOBILITY", difficulty: "HARD", bodyParts: ["ANKLES", "ADDUCTORS", "GLUTES", "LOWER_BACK"] },
+  { id: "plank", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["CORE", "SHOULDERS", "CHEST", "GLUTES"] },
+  { id: "side-plank", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["CORE", "SHOULDERS", "GLUTES"] },
+  { id: "chaturanga", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "HARD", bodyParts: ["CHEST", "SHOULDERS", "ARMS", "CORE"] },
+  { id: "dolphin", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "HARD", bodyParts: ["SHOULDERS", "UPPER_BACK", "CORE", "HAMSTRINGS"] },
+  { id: "tree", equipment: "YOGA", goal: "BALANCE", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["GLUTES", "CALVES", "CORE", "ANKLES"] },
+  { id: "warrior-3", equipment: "YOGA", goal: "BALANCE", type: "STRENGTH", difficulty: "HARD", bodyParts: ["GLUTES", "HAMSTRINGS", "CORE", "UPPER_BACK"] },
+  { id: "side-leg-raise", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["GLUTES", "CORE"] },
+  { id: "wide-fold", equipment: "YOGA", goal: "HIP_MOBILITY", type: "MOBILITY", difficulty: "MODERATE", bodyParts: ["ADDUCTORS", "HAMSTRINGS", "LOWER_BACK"] },
+  { id: "calf-raise", equipment: "YOGA", goal: "CALF_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["CALVES", "ANKLES"] },
+  { id: "sun-salutation", equipment: "YOGA", goal: "CARDIO", type: "FLOW", difficulty: "MODERATE", bodyParts: ["FULL_BODY", "SHOULDERS", "HAMSTRINGS", "CORE"] },
+  { id: "bridge-march", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["GLUTES", "HAMSTRINGS", "CORE"] },
+  { id: "legs-up-wall", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["LOWER_BACK", "HAMSTRINGS"] },
+  { id: "figure-4", equipment: "YOGA", goal: "HIP_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["GLUTES", "LOWER_BACK"] },
+  { id: "happy-baby", equipment: "YOGA", goal: "HIP_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["ADDUCTORS", "GLUTES", "LOWER_BACK"] },
+  { id: "wall-angels", equipment: "YOGA", goal: "POSTURE_AWARENESS", type: "MOBILITY", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS", "CHEST"] },
+  { id: "ankle-circles", equipment: "YOGA", goal: "ANKLE_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["ANKLES", "CALVES"] },
+  { id: "wall-pushup", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["CHEST", "SHOULDERS", "ARMS", "CORE"] },
+  { id: "gentle-flow", equipment: "YOGA", goal: "CARDIO", type: "FLOW", difficulty: "EASY", bodyParts: ["FULL_BODY", "SPINE", "SHOULDERS"] },
+  { id: "db-chest-opener", equipment: "DUMBBELL", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CHEST", "SHOULDERS"] },
 ];
 
 const generated = (
@@ -2847,6 +2854,292 @@ check("the moderate fallback fills a gentle week when the easy pool runs out", (
     ["EASY", "MODERATE"],
     "one flow stays easy, the other falls back to moderate",
   );
+});
+
+// ------------------------------------------------- focused (body-part) weeks
+
+const exerciseOf = (id: string) => EXERCISES.find((e) => e.id === id)!;
+
+/** Focus sets spanning deep pools, thin ones, and pools missing a type. */
+const FOCUS_SETS: string[][] = [
+  ["GLUTES"],
+  ["CHEST"],
+  ["CORE", "GLUTES"],
+  ["CHEST", "GLUTES", "NECK"],
+  ["UPPER_BACK", "SHOULDERS"],
+  ["FOREARMS"],
+  ["ARMS"],
+  ["NECK", "FOREARMS"],
+  ["QUADS", "HAMSTRINGS", "CALVES"],
+  [...FOCUS_BODY_PARTS],
+];
+
+const focusedWeek = (
+  focus: string[],
+  days: number[],
+  options: Partial<Parameters<typeof generateRoutine>[0]> = {},
+) => generateRoutine({ days, exercises: EXERCISES, focus, ...options });
+
+/** Every combination the focus checks sweep, so each assertion sees them all. */
+function* focusedSweep() {
+  for (const focus of FOCUS_SETS) {
+    for (const days of WEEK_SHAPES) {
+      for (const equipment of [null, "YOGA", "DUMBBELL"] as const) {
+        for (const difficulty of ["EASY", "CHALLENGING"] as const) {
+          for (let variant = 0; variant < 4; variant++) {
+            const pool = reachablePool(EXERCISES, equipment, focus);
+            const slots = focusedWeek(focus, days, {
+              equipment,
+              difficulty,
+              variant,
+            });
+            const label = `focus ${focus} · ${days} · ${equipment ?? "MIX"} · ${difficulty} · v${variant}`;
+            yield { focus, days, equipment, difficulty, variant, pool, slots, label };
+          }
+        }
+      }
+    }
+  }
+}
+
+check("focus hits ignore FULL_BODY and anything not named", () => {
+  const sun = exerciseOf("sun-salutation");
+  assert.deepEqual(focusHits(sun, ["FULL_BODY"]), []);
+  assert.deepEqual(focusHits(sun, ["CORE", "CHEST"]), ["CORE"]);
+  assert.deepEqual(focusHits(sun, []), []);
+  assert.ok(
+    !(FOCUS_BODY_PARTS as readonly string[]).includes("FULL_BODY"),
+    "FULL_BODY is not a place on the body, so it isn't offered as a focus",
+  );
+});
+
+check("a focused week only places exercises that work a named part", () => {
+  for (const { focus, slots, label } of focusedSweep()) {
+    for (const slot of slots) {
+      assert.ok(
+        focusHits(exerciseOf(slot.exerciseId), focus).length > 0,
+        `${label} placed ${slot.exerciseId}, which works none of ${focus}`,
+      );
+    }
+  }
+});
+
+check("a focused week never carries the same exercise twice in one day", () => {
+  for (const { slots, label } of focusedSweep()) {
+    const seen = new Set<string>();
+    for (const slot of slots) {
+      const key = `${slot.dayOfWeek}:${slot.exerciseId}`;
+      assert.ok(!seen.has(key), `${label} repeats ${slot.exerciseId} on day ${slot.dayOfWeek}`);
+      seen.add(key);
+    }
+  }
+});
+
+check("a focused week uses every novel exercise before repeating one", () => {
+  for (const { pool, slots, difficulty, label } of focusedSweep()) {
+    const distinct = new Set(slots.map((s) => s.exerciseId)).size;
+    if (difficulty === "EASY") {
+      // A gentle week repeats a soft move before reaching a fresh hard one,
+      // so it is the soft pool it must exhaust first.
+      const soft = pool.filter((e) => e.difficulty !== "HARD").length;
+      assert.ok(
+        distinct >= Math.min(soft, slots.length),
+        `${label}: ${distinct} distinct across ${slots.length} slots from a soft pool of ${soft}`,
+      );
+      continue;
+    }
+    assert.equal(
+      distinct,
+      Math.min(pool.length, slots.length),
+      `${label}: ${distinct} distinct across ${slots.length} slots from a pool of ${pool.length}`,
+    );
+  }
+});
+
+check("a focused week fills every slot a distinct exercise can fill", () => {
+  for (const { focus, days, pool, slots, label } of focusedSweep()) {
+    if (pool.length === 0) {
+      assert.equal(slots.length, 0, `${label} built from an empty pool`);
+      continue;
+    }
+    // Auto day types: flow days are one slot, every other day three — each
+    // capped by how many distinct exercises the focus can reach at all.
+    const types = autoDayTypes(days);
+    const expected = types.reduce(
+      (sum, type) => sum + Math.min(type === "FLOW" ? 1 : 3, pool.length),
+      0,
+    );
+    assert.equal(slots.length, expected, `${label} (focus ${focus}) left holes`);
+  }
+});
+
+check("a gentle focused week never places a hard exercise while a softer one fits", () => {
+  for (const { pool, slots, difficulty, label } of focusedSweep()) {
+    if (difficulty !== "EASY") continue;
+    const softLeft = pool.filter((e) => e.difficulty !== "HARD").length;
+    if (softLeft < 3) continue; // a pool this thin may need its hard moves
+    for (const slot of slots) {
+      assert.notEqual(
+        difficultyOf(slot.exerciseId),
+        "HARD",
+        `${label} placed hard ${slot.exerciseId}`,
+      );
+    }
+  }
+});
+
+check("a focused equipment-only week stays on its side", () => {
+  for (const { equipment, slots, label } of focusedSweep()) {
+    if (equipment === null) continue;
+    for (const slot of slots) {
+      assert.equal(exerciseOf(slot.exerciseId).equipment, equipment, label);
+    }
+  }
+});
+
+check("moves that work more of the focus are preferred", () => {
+  // Day types and the 50/50 equipment pass decide what *kind* of move each
+  // slot gets, so the fair baseline is a pick at random from the same kind:
+  // the pool's mean overlap for that slot's type and equipment. Over many
+  // variants the week should sit clearly above it — the ranking is pulling
+  // toward the multi-part moves wherever it has a choice.
+  for (const focus of [
+    ["GLUTES", "HAMSTRINGS"],
+    ["CORE", "LOWER_BACK"],
+    ["UPPER_BACK", "SHOULDERS"],
+  ]) {
+    const pool = reachablePool(EXERCISES, null, focus);
+    const kindOf = (e: PoolExercise) => `${e.type}/${e.equipment}`;
+    const kindMean = new Map<string, number>();
+    for (const kind of new Set(pool.map(kindOf))) {
+      const same = pool.filter((e) => kindOf(e) === kind);
+      kindMean.set(
+        kind,
+        same.reduce((sum, e) => sum + focusHits(e, focus).length, 0) / same.length,
+      );
+    }
+    let actual = 0;
+    let baseline = 0;
+    let count = 0;
+    for (let variant = 0; variant < 40; variant++) {
+      for (const slot of focusedWeek(focus, [1, 3, 5], { variant })) {
+        const exercise = exerciseOf(slot.exerciseId);
+        actual += focusHits(exercise, focus).length;
+        baseline += kindMean.get(kindOf(exercise))!;
+        count++;
+      }
+    }
+    assert.ok(
+      actual / count > baseline / count + 0.05,
+      `focus ${focus}: week overlap ${(actual / count).toFixed(2)} vs same-kind random ${(baseline / count).toFixed(2)}`,
+    );
+  }
+});
+
+check("every named part gets covered when the week has room", () => {
+  // Glutes alone have ~20 exercises, chest ~10, neck 4: a week that ranked
+  // on overlap alone could spend itself on glutes. The coverage bonus keeps
+  // each named part in the week.
+  for (const focus of [
+    ["CHEST", "GLUTES", "NECK"],
+    ["FOREARMS", "CORE"],
+    ["ANKLES", "SHOULDERS", "HAMSTRINGS"],
+  ]) {
+    for (let variant = 0; variant < 20; variant++) {
+      const slots = focusedWeek(focus, [1, 3, 5], { variant });
+      const covered = new Set(
+        slots.flatMap((s) => focusHits(exerciseOf(s.exerciseId), focus)),
+      );
+      assert.deepEqual(
+        [...covered].sort(),
+        [...focus].sort(),
+        `focus ${focus} v${variant} left a part out`,
+      );
+    }
+  }
+});
+
+check("a focus with no flow or no stretch borrows the nearest kind of work", () => {
+  // Arms: strength only. A recovery day (all mobility) and a flow day still
+  // carry exercises — strength ones — rather than standing empty.
+  const arms = focusedWeek(["ARMS"], [1, 3], {
+    dayTypes: ["RECOVERY", "FLOW"],
+  });
+  assert.equal(arms.filter((s) => s.dayOfWeek === 1).length, 2, "recovery day caps at the 2 arm moves");
+  assert.equal(arms.filter((s) => s.dayOfWeek === 3).length, 1, "the flow day is one slot");
+  assert.ok(arms.every((s) => typeOf(s.exerciseId) === "STRENGTH"));
+
+  // Forearms: stretches only. A standard day of three becomes two stretches.
+  const forearms = focusedWeek(["FOREARMS"], [2], { counts: [3], dayTypes: ["STANDARD"] });
+  assert.equal(forearms.length, 2);
+  assert.ok(forearms.every((s) => typeOf(s.exerciseId) === "MOBILITY"));
+});
+
+check("a focus the chosen equipment can't reach builds nothing", () => {
+  assert.equal(reachablePool(EXERCISES, "DUMBBELL", ["NECK"]).length, 0);
+  assert.deepEqual(focusedWeek(["NECK"], [1, 3, 5], { equipment: "DUMBBELL" }), []);
+});
+
+check("regenerating a focused week walks its pool", () => {
+  const focus = ["CHEST", "UPPER_BACK"];
+  const days = [1, 3, 5];
+  const before = focusedWeek(focus, days);
+  const avoid = before.map((s) => s.exerciseId);
+  const weeks = new Set<string>();
+  let changed = 0;
+  let total = 0;
+  for (let variant = 1; variant < 30; variant++) {
+    const after = focusedWeek(focus, days, { variant, avoid });
+    weeks.add(JSON.stringify(after));
+    for (const slot of after) {
+      total++;
+      if (!before.some((s) => s.dayOfWeek === slot.dayOfWeek && s.position === slot.position && s.exerciseId === slot.exerciseId)) {
+        changed++;
+      }
+    }
+  }
+  assert.ok(weeks.size >= 25, `29 focused variants gave only ${weeks.size} distinct weeks`);
+  assert.ok(changed / total >= 0.75, `focused regeneration changed only ${Math.round((changed / total) * 100)}% of slots`);
+});
+
+check("pinned slots survive a focused regeneration, even off-focus", () => {
+  // A manual swap is a deliberate override: it may sit outside the focus.
+  const pinned = [{ dayOfWeek: 1, position: 0, exerciseId: "wrist-flex-stretch" }];
+  const slots = generateRoutine({
+    days: [1, 3, 5],
+    exercises: EXERCISES,
+    focus: ["GLUTES"],
+    variant: 3,
+    pinned,
+  });
+  const kept = slots.find((s) => s.dayOfWeek === 1 && s.position === 0);
+  assert.equal(kept?.exerciseId, "wrist-flex-stretch");
+  for (const slot of slots) {
+    if (slot.dayOfWeek === 1 && slot.position === 0) continue;
+    assert.ok(focusHits(exerciseOf(slot.exerciseId), ["GLUTES"]).length > 0);
+  }
+});
+
+check("no week, focused or not, repeats an exercise within a day", () => {
+  // The unfocused dumbbell week is the old corner case: two dumbbell
+  // stretches for a five-slot recovery day used to mean repeats.
+  for (const equipment of [null, "YOGA", "DUMBBELL"] as const) {
+    for (let variant = 0; variant < 10; variant++) {
+      const slots = generateRoutine({
+        days: [0, 1, 2, 3, 4, 5, 6],
+        counts: [5, 5, 5, 5, 5, 5, 5],
+        dayTypes: ["RECOVERY", "STANDARD", "STANDARD", "RECOVERY", "STANDARD", "STANDARD", "RECOVERY"],
+        exercises: EXERCISES,
+        equipment,
+        variant,
+      });
+      for (const day of [0, 1, 2, 3, 4, 5, 6]) {
+        const ids = slots.filter((s) => s.dayOfWeek === day).map((s) => s.exerciseId);
+        assert.equal(new Set(ids).size, ids.length, `${equipment ?? "MIX"} v${variant} day ${day}: ${ids}`);
+        assert.equal(ids.length, 5, `${equipment ?? "MIX"} v${variant} day ${day} ran short`);
+      }
+    }
+  }
 });
 
 console.log("\nhabit timeline — the when makes it start-here");
@@ -4592,34 +4885,82 @@ check("calendar weeks align cleanly to Sunday or Monday weekStart", () => {
   assert.deepEqual(orderedWeekdayLabels(0), ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
 });
 
-check("stats window defaults to the last 2 weeks and steps cleanly by 14 days", () => {
+check("stats window defaults to 1 week (7 days) and supports configurable windows", () => {
   const today = new Date("2026-11-21T00:00:00.000Z");
-  assert.equal(WINDOW_DAYS, 14);
+  assert.equal(DEFAULT_STATS_WINDOW_DAYS, 7);
+  assert.equal(WINDOW_DAYS, 7);
+  assert.equal(DESKTOP_STATS_WINDOW_DAYS, 14);
 
+  // Default web window: last 1 week (7 days).
   const latest = resolveStatsWindow(today);
-  assert.equal(latest.fromISO, "2026-11-08");
+  assert.equal(latest.windowDays, 7);
+  assert.equal(latest.fromISO, "2026-11-15");
   assert.equal(latest.endISO, "2026-11-21");
   assert.equal(latest.isLatest, true);
-  assert.equal(latest.prevEndISO, "2026-11-07");
+  assert.equal(latest.prevEndISO, "2026-11-14");
   assert.equal(latest.nextEndISO, null);
 
-  // One window back: next snaps cleanly to "latest" (/stats).
+  // One window back (7 days): next snaps cleanly to "latest" (/stats).
   const prev1 = resolveStatsWindow(today, latest.prevEndISO);
-  assert.equal(prev1.fromISO, "2026-10-25");
-  assert.equal(prev1.endISO, "2026-11-07");
+  assert.equal(prev1.fromISO, "2026-11-08");
+  assert.equal(prev1.endISO, "2026-11-14");
   assert.equal(prev1.isLatest, false);
-  assert.equal(prev1.prevEndISO, "2026-10-24");
+  assert.equal(prev1.prevEndISO, "2026-11-07");
   assert.equal(prev1.nextEndISO, "latest");
 
-  // Two windows back: next steps forward 14 days to prev1's end.
+  // Two windows back: next steps forward 7 days to prev1's end.
   const prev2 = resolveStatsWindow(today, prev1.prevEndISO);
-  assert.equal(prev2.fromISO, "2026-10-11");
-  assert.equal(prev2.endISO, "2026-10-24");
-  assert.equal(prev2.nextEndISO, "2026-11-07");
+  assert.equal(prev2.fromISO, "2026-11-01");
+  assert.equal(prev2.endISO, "2026-11-07");
+  assert.equal(prev2.nextEndISO, "2026-11-14");
 
-  // Future or invalid dates degrade quietly to the latest 2 weeks.
+  // Explicit 14-day window (2 weeks setting & desktop companion) steps by 14 days.
+  const latest14 = resolveStatsWindow(today, null, DESKTOP_STATS_WINDOW_DAYS);
+  assert.equal(latest14.windowDays, 14);
+  assert.equal(latest14.fromISO, "2026-11-08");
+  assert.equal(latest14.endISO, "2026-11-21");
+  assert.equal(latest14.prevEndISO, "2026-11-07");
+
+  const prev14 = resolveStatsWindow(today, latest14.prevEndISO, 14);
+  assert.equal(prev14.fromISO, "2026-10-25");
+  assert.equal(prev14.endISO, "2026-11-07");
+  assert.equal(prev14.nextEndISO, "latest");
+
+  const prev28 = resolveStatsWindow(today, prev14.prevEndISO, 14);
+  assert.equal(prev28.fromISO, "2026-10-11");
+  assert.equal(prev28.endISO, "2026-10-24");
+  assert.equal(prev28.nextEndISO, "2026-11-07");
+
+  // Future or invalid dates degrade quietly to the latest window.
   assert.equal(resolveStatsWindow(today, "2026-12-01").isLatest, true);
   assert.equal(resolveStatsWindow(today, "not-a-date").isLatest, true);
+
+  // Normalization & labels for supported window sizes.
+  assert.equal(normalizeStatsWindowDays(7), 7);
+  assert.equal(normalizeStatsWindowDays(14), 14);
+  assert.equal(normalizeStatsWindowDays(21), 21);
+  assert.equal(normalizeStatsWindowDays(28), 28);
+  assert.equal(normalizeStatsWindowDays(10), 7);
+  assert.equal(normalizeStatsWindowDays(null), 7);
+
+  assert.deepEqual(statsWindowLabels(7), {
+    latest: "Last 1 week",
+    prev: "Previous week",
+    next: "Next week",
+    period: "this week",
+  });
+  assert.deepEqual(statsWindowLabels(14), {
+    latest: "Last 2 weeks",
+    prev: "Previous 2 weeks",
+    next: "Next 2 weeks",
+    period: "these 2 weeks",
+  });
+  assert.deepEqual(statsWindowLabels(28), {
+    latest: "Last 4 weeks",
+    prev: "Previous 4 weeks",
+    next: "Next 4 weeks",
+    period: "these 4 weeks",
+  });
 });
 
 check("first habit time picks the earliest check-off among selected items", () => {
@@ -5141,7 +5482,7 @@ check("ending summary notes helpers and validation treat all reflection fields a
   assert.equal(emptyParsed.habitsTotal, 6);
   assert.equal(emptyParsed.productiveSeconds, 7200);
 
-  // Settings schema enables endingSummaryEnabled when checked.
+  // Settings schema enables endingSummaryEnabled when checked, and validates statsWindowDays.
   const enabledSettings = settingsSchema.parse({
     timezone: "Asia/Karachi",
     weekStart: "1",
@@ -5152,6 +5493,31 @@ check("ending summary notes helpers and validation treat all reflection fields a
     endingSummaryEnabled: true,
   });
   assert.equal(enabledSettings.endingSummaryEnabled, true);
+  assert.equal(enabledSettings.statsWindowDays, 7, "statsWindowDays defaults to 7 (1 week)");
+
+  const twoWeekSettings = settingsSchema.parse({
+    timezone: "Asia/Karachi",
+    weekStart: "1",
+    pomodoroMinutes: "25",
+    shortBreakMinutes: "5",
+    longBreakMinutes: "15",
+    longBreakEvery: "4",
+    statsWindowDays: "14",
+  });
+  assert.equal(twoWeekSettings.statsWindowDays, 14);
+  assert.equal(
+    settingsSchema.safeParse({
+      timezone: "Asia/Karachi",
+      weekStart: "1",
+      pomodoroMinutes: "25",
+      shortBreakMinutes: "5",
+      longBreakMinutes: "15",
+      longBreakEvery: "4",
+      statsWindowDays: "10",
+    }).success,
+    false,
+    "unsupported statsWindowDays value rejected",
+  );
 });
 
 check("close lists only still-open selected habits with deep links and parses missed reasons", () => {

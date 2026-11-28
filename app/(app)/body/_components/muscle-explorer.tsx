@@ -27,6 +27,11 @@ export function MuscleExplorer({
   onHover: (hovered: HoveredExercise) => void;
 }) {
   const [part, setPart] = useState<string | null>(null);
+  const selected = part ? [part] : [];
+  // The catalog filters on one muscle at a time: tapping another moves the
+  // filter, tapping the same one clears it.
+  const toggle = (next: string) =>
+    setPart((current) => (current === next ? null : next));
 
   const counts = useMemo(() => {
     const tally: Record<string, number> = {};
@@ -45,15 +50,15 @@ export function MuscleExplorer({
           <div className="grid grid-cols-2 gap-3">
             <BodyMap
               side="front"
-              selected={part}
-              onSelect={setPart}
+              selected={selected}
+              onToggle={toggle}
               counts={counts}
               hovered={hovered}
             />
             <BodyMap
               side="back"
-              selected={part}
-              onSelect={setPart}
+              selected={selected}
+              onToggle={toggle}
               counts={counts}
               hovered={hovered}
             />

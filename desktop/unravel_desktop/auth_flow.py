@@ -14,6 +14,7 @@ import http.server
 import json
 import secrets
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -97,13 +98,18 @@ class BrowserAuthFlow:
             except Exception:
                 pass
 
-    def run(self, timeout_seconds: float = 180.0) -> AuthResult:
+    def run(self, timeout_seconds: float = 600.0) -> AuthResult:
         verifier, challenge = generate_pkce_pair()
         state = secrets.token_urlsafe(24)
         received: dict[str, str] = {}
         done = threading.Event()
 
         class CallbackHandler(http.server.BaseHTTPRequestHandler):
+            # Browsers open spare connections they may never send on (a
+            # backup connection, a preconnect). A read timeout closes those
+            # instead of letting one hold up the real callback.
+            timeout = 5
+
             def log_message(self, format: str, *args) -> None:
                 return
 
@@ -134,8 +140,9 @@ class BrowserAuthFlow:
                 self.wfile.write(body)
                 done.set()
 
-        httpd = http.server.HTTPServer(("127.0.0.1", 0), CallbackHandler)
-        httpd.timeout = 0.5
+        # Threaded, so an idle connection can't block the one carrying the code.
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), CallbackHandler)
+        httpd.daemon_threads = True
         self._httpd = httpd
         port = httpd.server_address[1]
 
@@ -150,15 +157,16 @@ class BrowserAuthFlow:
         connect_url = f"{self.server_url}/desktop/connect?{params}"
         webbrowser.open(connect_url)
 
+        server = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.25}, daemon=True)
+        server.start()
         try:
-            deadline = threading.Event()
-            elapsed = 0.0
-            while not done.is_set() and not self._cancel.is_set() and elapsed < timeout_seconds:
-                httpd.handle_request()
-                elapsed += httpd.timeout
-            _ = deadline
+            # Wall-clock deadline: time spent inside a request counts too.
+            deadline = time.monotonic() + timeout_seconds
+            while not done.is_set() and not self._cancel.is_set() and time.monotonic() < deadline:
+                done.wait(0.25)
         finally:
             try:
+                httpd.shutdown()
                 httpd.server_close()
             except Exception:
                 pass
@@ -167,7 +175,10 @@ class BrowserAuthFlow:
         if self._cancel.is_set():
             raise RuntimeError("Sign-in cancelled.")
         if "code" not in received:
-            raise TimeoutError("Timed out waiting for browser sign-in.")
+            raise TimeoutError(
+                "Timed out waiting for browser sign-in. Try again, or create a token in "
+                "Unravel → Settings → Desktop companion and paste it under Manual token."
+            )
 
         return exchange_auth_code(self.server_url, received["code"], verifier)
 
@@ -185,18 +196,32 @@ def exchange_auth_code(server_url: str, code: str, code_verifier: str) -> AuthRe
             "User-Agent": "UnravelDesktop/1.0 (Ubuntu)",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as err:
-        detail = err.read().decode("utf-8", errors="replace")
+    # A cold server can take a while to answer the first request, so the
+    # exchange gets a generous timeout and one retry. The code lives 60s and
+    # is only spent when the server answers, so a retry is safe.
+    data: dict | None = None
+    for attempt in (1, 2):
         try:
-            msg = json.loads(detail).get("error") or f"HTTP {err.code}"
-        except Exception:
-            msg = f"HTTP {err.code}"
-        raise RuntimeError(f"Could not finish sign-in: {msg}") from err
-    except urllib.error.URLError as err:
-        raise RuntimeError(f"Could not reach {server_url}: {err.reason}") from err
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as err:
+            if err.code >= 500 and attempt == 1:
+                time.sleep(2)
+                continue
+            detail = err.read().decode("utf-8", errors="replace")
+            try:
+                msg = json.loads(detail).get("error") or f"HTTP {err.code}"
+            except Exception:
+                msg = f"HTTP {err.code}"
+            raise RuntimeError(f"Could not finish sign-in: {msg}") from err
+        except (urllib.error.URLError, TimeoutError) as err:
+            if attempt == 1:
+                time.sleep(2)
+                continue
+            reason = getattr(err, "reason", err)
+            raise RuntimeError(f"Could not reach {server_url}: {reason}") from err
+    assert data is not None
 
     user = data.get("user") or {}
     return AuthResult(

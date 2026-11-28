@@ -26,6 +26,16 @@
  *   - a gentle week (difficulty EASY) draws from the easy pool only,
  *     relaxing toward moderate when an easy pool runs out — hard is never
  *     reached while anything gentler exists in the catalog
+ *   - a focused week (body parts named) draws only exercises that work at
+ *     least one of those parts — a hard filter, like equipment. Among them,
+ *     the more named parts an exercise works the better it ranks, and parts
+ *     the week has barely touched outrank ones it has covered, so every
+ *     named part gets its share. Novel exercises come first; once the
+ *     focused pool is spent, exercises repeat across days
+ *   - one day never carries the same exercise twice (check-offs are keyed
+ *     by exercise, so a duplicate couldn't be ticked on its own). A day
+ *     whose type can't supply a distinct move borrows one from another
+ *     type, and only when nothing distinct is left does the day run short
  */
 
 export type ExerciseEquipment = "YOGA" | "DUMBBELL";
@@ -61,6 +71,52 @@ export type ExerciseGoal =
   | "ANKLE_MOBILITY"
   | "CALF_STRENGTH";
 
+export type BodyPart =
+  | "HIP_FLEXORS"
+  | "QUADS"
+  | "GLUTES"
+  | "HAMSTRINGS"
+  | "CORE"
+  | "LOWER_BACK"
+  | "UPPER_BACK"
+  | "SHOULDERS"
+  | "CHEST"
+  | "SPINE"
+  | "FULL_BODY"
+  | "NECK"
+  | "CALVES"
+  | "FOREARMS"
+  | "ADDUCTORS"
+  | "ANKLES"
+  | "ARMS";
+
+/**
+ * The parts a week can be focused on, head to toe — the builder's picker
+ * order. `FULL_BODY` is left out on purpose: it isn't a place on the body,
+ * and every exercise tagged with it also names the specific parts it works,
+ * so it reaches a focus through those instead.
+ */
+export const FOCUS_BODY_PARTS = [
+  "NECK",
+  "SHOULDERS",
+  "CHEST",
+  "UPPER_BACK",
+  "ARMS",
+  "FOREARMS",
+  "CORE",
+  "SPINE",
+  "LOWER_BACK",
+  "HIP_FLEXORS",
+  "GLUTES",
+  "ADDUCTORS",
+  "QUADS",
+  "HAMSTRINGS",
+  "CALVES",
+  "ANKLES",
+] as const satisfies readonly BodyPart[];
+
+export type FocusBodyPart = (typeof FOCUS_BODY_PARTS)[number];
+
 /** What the generator actually needs from an exercise. */
 export interface PoolExercise {
   id: string;
@@ -68,6 +124,40 @@ export interface PoolExercise {
   goal: ExerciseGoal;
   type: ExerciseType;
   difficulty: ExerciseDifficulty;
+  /** Muscle groups worked. Only read when the week has a focus. */
+  bodyParts?: readonly string[];
+}
+
+/**
+ * The focus parts an exercise works — the overlap the generator ranks by.
+ * An empty focus matches nothing; callers treat that as "whole body".
+ */
+export function focusHits(
+  exercise: Pick<PoolExercise, "bodyParts">,
+  focus: Iterable<string>,
+): string[] {
+  const wanted = new Set(focus);
+  return (exercise.bodyParts ?? []).filter(
+    (part) => part !== "FULL_BODY" && wanted.has(part),
+  );
+}
+
+/**
+ * The slice of the catalog a week can draw from: the equipment side the
+ * person chose, narrowed to their focus when they named one. Difficulty is
+ * deliberately not applied — a gentle week relaxes toward harder pools
+ * rather than leaving holes, so the reachable pool is the whole side.
+ */
+export function reachablePool<T extends PoolExercise>(
+  exercises: T[],
+  equipment: ExerciseEquipment | null,
+  focus: readonly string[] = [],
+): T[] {
+  return exercises.filter(
+    (exercise) =>
+      (equipment === null || exercise.equipment === equipment) &&
+      (focus.length === 0 || focusHits(exercise, focus).length > 0),
+  );
 }
 
 /** One slot of the week being produced. `position` is 0..4 within the day. */
@@ -125,6 +215,17 @@ const TYPE_RANK: Record<ExerciseType, number> = {
   STRENGTH: 0,
   MOBILITY: 1,
   FLOW: 2,
+};
+
+/**
+ * Where a slot looks when its own type can't supply it, nearest first. A
+ * focused week can easily have no flow (or no stretch) that works the named
+ * parts; the slot borrows the closest kind of work rather than staying empty.
+ */
+const TYPE_FALLBACK: Record<ExerciseType, ExerciseType[]> = {
+  STRENGTH: ["STRENGTH", "MOBILITY", "FLOW"],
+  MOBILITY: ["MOBILITY", "STRENGTH", "FLOW"],
+  FLOW: ["FLOW", "STRENGTH", "MOBILITY"],
 };
 
 /** Hard cap on any single day's slots; mirrored by validation. */
@@ -185,6 +286,12 @@ export interface GenerateOptions {
    * CHALLENGING (the default) draws from the whole catalog.
    */
   difficulty?: RoutineDifficulty;
+  /**
+   * Body parts the week is built around (`BodyPart` codes). Every generated
+   * slot works at least one of them; the more it works, the better it ranks.
+   * Empty (the default) means the whole body — the corrective catalog as is.
+   */
+  focus?: readonly string[];
   /** 0 = the canonical routine; higher variants reshuffle the week. */
   variant?: number;
   /** User-swapped slots: regenerated around, never over. */
@@ -215,6 +322,7 @@ export function generateRoutine({
   exercises: allExercises,
   equipment = null,
   difficulty = "CHALLENGING",
+  focus = [],
   variant = 0,
   pinned = [],
   avoid = [],
@@ -230,9 +338,12 @@ export function generateRoutine({
   // are the easy exercises alone, but the pick step below may still relax to
   // the soft pool (easy + moderate) when an easy pool runs out. Hard is only
   // ever reached as the never-leave-a-hole last resort.
-  const afterEquipment = equipment
-    ? allExercises.filter((e) => e.equipment === equipment)
-    : allExercises;
+  //
+  // Focus is the hardest filter of all: it is applied with equipment, before
+  // any pool is built, so not even the last-resort pool reaches outside it.
+  const focusParts = [...new Set(focus)].filter((part) => part !== "FULL_BODY");
+  const focused = focusParts.length > 0;
+  const afterEquipment = reachablePool(allExercises, equipment, focusParts);
   const gentle = difficulty === "EASY";
   const exercises = gentle
     ? afterEquipment.filter((e) => e.difficulty === "EASY")
@@ -264,6 +375,17 @@ export function generateRoutine({
     softPools[type] = softExercises.filter((e) => e.type === type);
     fullPools[type] = afterEquipment.filter((e) => e.type === type);
   }
+
+  // The kind of work a slot actually gets: its own type while that type can
+  // supply the week without reaching for hard work, else the nearest type
+  // that can. Without a focus every type × equipment corner but dumbbell
+  // flow is stocked, so this only ever rewrites a dumbbell week's flow day;
+  // with one, a forearm week (all stretches) turns its strength slots into
+  // mobility, and a chest week's flow day becomes strength work.
+  const resolveType = (wanted: ExerciseType): ExerciseType =>
+    TYPE_FALLBACK[wanted].find((type) => softPools[type].length > 0) ??
+    TYPE_FALLBACK[wanted].find((type) => fullPools[type].length > 0) ??
+    wanted;
 
   // Pinned slots may hold exercises the pool filters out (a manual swap is a
   // deliberate override), so their types are looked up in the unfiltered
@@ -307,15 +429,10 @@ export function generateRoutine({
     if (openings === 0) return;
 
     if (dayType === "FLOW") {
-      // The flow pool can be empty under a dumbbells-only preference —
-      // degrade to a standard day rather than leave a hole in the week.
-      const kind: ExerciseType =
-        pools.FLOW.length > 0
-          ? "FLOW"
-          : STANDARD_MIX[openings][0] > 0
-            ? "STRENGTH"
-            : "MOBILITY";
-      open.push({ dayOfWeek: day, type: kind, equipment: null });
+      // The flow pool can be empty under a dumbbells-only preference or a
+      // focus no flow reaches — degrade to strength work rather than leave a
+      // hole in the week.
+      open.push({ dayOfWeek: day, type: resolveType("FLOW"), equipment: null });
       return;
     }
 
@@ -342,7 +459,7 @@ export function generateRoutine({
       while (types.length < openings) types.push("STRENGTH");
     }
     for (const type of types) {
-      open.push({ dayOfWeek: day, type, equipment: null });
+      open.push({ dayOfWeek: day, type: resolveType(type), equipment: null });
     }
   });
 
@@ -415,59 +532,119 @@ export function generateRoutine({
   // side is genuinely spent, and the whole type pool only when the type is.
   // The jitter is what keeps two runs of the same variant apart from each
   // other in feel without ever making the variant itself non-reproducible.
+  //
+  // A focused week adds the strongest preference of all: overlap. Each named
+  // part an exercise works is worth a flat amount, so a move that works two
+  // of them outranks one that works one; and each is worth a bonus that
+  // shrinks as the week covers that part, so a chest-and-glutes week doesn't
+  // spend itself on glutes because the catalog happens to hold more of them.
   const used = new Set<string>(pinned.map((p) => p.exerciseId));
+  const useCount = new Map<string, number>();
+  const onDay = new Map<number, Set<string>>();
+  const coverage = new Map<string, number>(focusParts.map((p) => [p, 0]));
+  const byId = new Map(allExercises.map((e) => [e.id, e]));
+  const take = (dayOfWeek: number, exercise: PoolExercise) => {
+    used.add(exercise.id);
+    useCount.set(exercise.id, (useCount.get(exercise.id) ?? 0) + 1);
+    onDay.set(dayOfWeek, (onDay.get(dayOfWeek) ?? new Set()).add(exercise.id));
+    for (const part of focusHits(exercise, focusParts)) {
+      coverage.set(part, (coverage.get(part) ?? 0) + 1);
+    }
+  };
+  for (const slot of pinned) {
+    if (!pinnedByDay.get(slot.dayOfWeek)?.includes(slot)) continue;
+    const exercise = byId.get(slot.exerciseId);
+    if (exercise) take(slot.dayOfWeek, exercise);
+  }
+
   const stale = new Set(avoid);
   const seenGoals = new Set<ExerciseGoal>();
   const picked: Array<{ slot: OpenSlot; exercise: PoolExercise }> = [];
 
   for (const slot of order) {
-    const pool = pools[slot.type];
-    const softPool = softPools[slot.type];
-    const fullPool = fullPools[slot.type];
-    if (fullPool.length === 0) continue;
-
+    const today = onDay.get(slot.dayOfWeek);
+    // Never the same exercise twice in a day: everything below draws only
+    // from what this day doesn't already carry.
+    const distinct = (list: PoolExercise[]) =>
+      today ? list.filter((e) => !today.has(e.id)) : list;
     const fresh = (list: PoolExercise[]) =>
       list.filter((e) => !used.has(e.id));
     const onSide = (list: PoolExercise[]) =>
       list.filter((e) => e.equipment === slot.equipment);
 
-    let candidates: PoolExercise[];
-    if (gentle) {
-      // The gentle cascade: fresh easy on the allotted side, then fresh easy
-      // anywhere, then the moderate fallback through the same two steps —
-      // variety across the week outranks repeating an easy pick, and hard
-      // is never reached while anything gentler exists. Repeats begin only
-      // once the soft pool is spent (easy ones first), and the full catalog
-      // is the never-leave-a-hole last resort.
-      candidates = firstNonEmpty(
-        fresh(onSide(pool)),
-        fresh(pool),
-        fresh(onSide(softPool)),
-        fresh(softPool),
-        onSide(pool),
-        onSide(softPool),
-        softPool,
-        fullPool,
-      );
+    // The slot's own type first, then the nearest other types.
+    const kinds = TYPE_FALLBACK[slot.type];
+    let levels: PoolExercise[][];
+    if (focused) {
+      // A focused pool is small, and the promise is that nothing repeats
+      // while a novel move remains — so novelty is the outer loop: a fresh
+      // move of any type, on any side, beats repeating one. Within that the
+      // slot's type and allotted side still lead. A gentle week keeps its
+      // own promise above novelty: easy before moderate, and hard only once
+      // nothing softer is left, fresh or not.
+      const sideFirst = (list: PoolExercise[]) => [onSide(list), list];
+      const novel = (byType: Record<ExerciseType, PoolExercise[]>) =>
+        kinds.flatMap((type) => sideFirst(fresh(distinct(byType[type]))));
+      const again = (byType: Record<ExerciseType, PoolExercise[]>) =>
+        kinds.flatMap((type) => sideFirst(distinct(byType[type])));
+      levels = gentle
+        ? [
+            ...novel(pools),
+            ...novel(softPools),
+            ...again(pools),
+            ...again(softPools),
+            ...again(fullPools),
+          ]
+        : [...novel(pools), ...again(pools)];
     } else {
-      // Relax step by step, so a hole is never left in the week: the allotted
-      // side first, then the whole type, then (only when the week is huge and
-      // the type is genuinely exhausted) repeats.
-      candidates = firstNonEmpty(
-        fresh(onSide(pool)),
-        onSide(pool),
-        fresh(pool),
-        pool,
-      );
+      const tiers = (type: ExerciseType): PoolExercise[][] => {
+        const pool = distinct(pools[type]);
+        const softPool = distinct(softPools[type]);
+        if (gentle) {
+          // The gentle cascade: fresh easy on the allotted side, then fresh
+          // easy anywhere, then the moderate fallback through the same two
+          // steps — variety across the week outranks repeating an easy
+          // pick, and hard is never reached while anything gentler exists.
+          // Repeats begin only once the soft pool is spent (easy first).
+          return [
+            fresh(onSide(pool)),
+            fresh(pool),
+            fresh(onSide(softPool)),
+            fresh(softPool),
+            onSide(pool),
+            onSide(softPool),
+            softPool,
+          ];
+        }
+        // Relax step by step, so a hole is never left in the week: the
+        // allotted side first, then the whole type, then (only when the
+        // week is huge and the type is genuinely exhausted) repeats.
+        return [fresh(onSide(pool)), onSide(pool), fresh(pool), pool];
+      };
+      // The whole catalog is deep enough that a type only runs dry for one
+      // day at a time — a five-stretch recovery day in a dumbbell week — so
+      // other types are reached only once this day has used up its own.
+      // Hard work, for a gentle week, waits until every type is out of
+      // anything softer: the never-leave-a-hole last resort.
+      levels = [
+        ...kinds.flatMap(tiers),
+        ...(gentle ? kinds.map((type) => distinct(fullPools[type])) : []),
+      ];
     }
+    const candidates = firstNonEmpty(...levels);
 
     let best: PoolExercise | null = null;
     let bestScore = -Infinity;
     for (const candidate of candidates) {
-      const score =
-        (seenGoals.has(candidate.goal) ? 0 : 2.5) +
-        (stale.has(candidate.id) ? 0 : 2) +
+      let score =
+        (seenGoals.has(candidate.goal) ? 0 : focused ? 1 : 2.5) +
+        (stale.has(candidate.id) ? 0 : 2) -
+        // Zero for anything fresh: only spreads the repeats, once they start.
+        (useCount.get(candidate.id) ?? 0) * 2 +
         random() * 1.5;
+      for (const part of focusHits(candidate, focusParts)) {
+        score += 1.5 + 1.5 / (1 + (coverage.get(part) ?? 0));
+      }
       if (score > bestScore) {
         bestScore = score;
         best = candidate;
@@ -475,7 +652,7 @@ export function generateRoutine({
     }
     if (!best) continue;
 
-    used.add(best.id);
+    take(slot.dayOfWeek, best);
     seenGoals.add(best.goal);
     picked.push({ slot, exercise: best });
   }
@@ -490,9 +667,13 @@ export function generateRoutine({
       if (!taken.has(position)) free.push(position);
     }
 
+    // Ranked by what was actually picked, not the slot it was picked for —
+    // a strength move borrowed into a mobility slot still leads the day.
     const picks = picked
       .filter((entry) => entry.slot.dayOfWeek === dayOfWeek)
-      .sort((a, b) => TYPE_RANK[a.slot.type] - TYPE_RANK[b.slot.type]);
+      .sort(
+        (a, b) => TYPE_RANK[a.exercise.type] - TYPE_RANK[b.exercise.type],
+      );
 
     picks.forEach((entry, index) => {
       const position = free[index];

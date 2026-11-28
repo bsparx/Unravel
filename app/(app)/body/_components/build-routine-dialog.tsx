@@ -23,29 +23,52 @@ import {
 } from "@/components/ui/dialog";
 import { WEEKDAYS } from "@/lib/dates";
 import {
+  bodyPartLabel,
+  focusPhrase,
   ROUTINE_DAY_TYPE_LABELS,
 } from "@/lib/exercise-labels";
 import {
   autoDayTypes,
+  FOCUS_BODY_PARTS,
+  focusHits,
   generateRoutine,
+  reachablePool,
   ROUTINE_DAY_TYPES,
+  type ExerciseType,
   type RoutineDayType,
   type RoutineDifficulty,
 } from "@/lib/exercise-routine";
-import { idleState, ROUTINE_DAY_OPTIONS } from "@/lib/validation";
+import {
+  idleState,
+  MAX_EXERCISES_PER_DAY,
+  ROUTINE_DAY_OPTIONS,
+} from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
 import { createRoutine } from "../actions";
+import { BodyMap } from "./body-map";
 import type { ExerciseDetail } from "./exercise-detail-dialog";
 
 export type BuildCatalogExercise = ExerciseDetail;
 
+/** A day's exercise count, held inside what the week can actually fill. */
+function clampCount(value: number | undefined, max: number): number {
+  return Math.max(1, Math.min(value ?? 3, max));
+}
+
+/** The kind of work a day type asks for, as a noun for the hint line. */
+const KIND_NOUN: Record<ExerciseType, string> = {
+  STRENGTH: "strength move",
+  MOBILITY: "stretch",
+  FLOW: "flow",
+};
+
 /**
- * The builder, in three steps: the shape of the week (how many days and
- * which ones — all seven auto-selected when "7 days" is chosen), then how
- * many exercises each day carries, then the generated week to review and
- * save. Saved as-is, because the server generates identically from the same
- * catalog order.
+ * The builder, in four steps: the shape of the week (how many days and
+ * which ones — all seven auto-selected when "7 days" is chosen), the body
+ * parts it should work, how many exercises each day carries, then the
+ * generated week to review and save. Saved as-is, because the server
+ * generates identically from the same catalog order.
  */
 export function BuildRoutineDialog({
   catalog,
@@ -54,7 +77,7 @@ export function BuildRoutineDialog({
   catalog: BuildCatalogExercise[];
   onClose: () => void;
 }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [daysPerWeek, setDaysPerWeek] = useState<number>(3);
   const [days, setDays] = useState<number[]>([]);
   const [counts, setCounts] = useState<Record<number, number>>({});
@@ -63,6 +86,7 @@ export function BuildRoutineDialog({
     "MIX",
   );
   const [difficulty, setDifficulty] = useState<RoutineDifficulty>("EASY");
+  const [focus, setFocus] = useState<string[]>([]);
 
   const [state, formAction, pending] = useActionState(createRoutine, idleState);
 
@@ -70,7 +94,7 @@ export function BuildRoutineDialog({
     if (state.status === "success") {
       toast.success(state.message ?? "Routine built.");
       onClose();
-    } else if (state.status === "error" && !state.fieldErrors) {
+    } else if (state.status === "error") {
       toast.error(state.message);
     }
   }, [state, onClose]);
@@ -81,6 +105,54 @@ export function BuildRoutineDialog({
   );
 
   const sortedDays = useMemo(() => [...days].sort((a, b) => a - b), [days]);
+  const equipmentFilter = equipment === "MIX" ? null : equipment;
+
+  /** How many exercises on the chosen side work each part — the map's numbers. */
+  const partCounts = useMemo(() => {
+    const tally: Record<string, number> = {};
+    for (const exercise of reachablePool(catalog, equipmentFilter)) {
+      for (const part of new Set(exercise.bodyParts)) {
+        tally[part] = (tally[part] ?? 0) + 1;
+      }
+    }
+    return tally;
+  }, [catalog, equipmentFilter]);
+
+  // A part the chosen equipment can't reach (neck, on dumbbells) stays
+  // remembered but sits out — switching back to the mix brings it back.
+  // Filtering through FOCUS_BODY_PARTS also keeps the order head to toe.
+  const liveFocus = useMemo(
+    () =>
+      FOCUS_BODY_PARTS.filter(
+        (part) => focus.includes(part) && (partCounts[part] ?? 0) > 0,
+      ),
+    [focus, partCounts],
+  );
+  const focused = liveFocus.length > 0;
+
+  const focusPool = useMemo(
+    () => reachablePool(catalog, equipmentFilter, liveFocus),
+    [catalog, equipmentFilter, liveFocus],
+  );
+  const multiHit = focused
+    ? focusPool.filter((exercise) => focusHits(exercise, liveFocus).length > 1)
+        .length
+    : 0;
+
+  // One day never carries the same exercise twice, so a narrow focus caps
+  // how many a day can hold: forearms alone has two stretches, not five.
+  const maxPerDay = focused
+    ? Math.max(1, Math.min(MAX_EXERCISES_PER_DAY, focusPool.length))
+    : MAX_EXERCISES_PER_DAY;
+  const countOf = (day: number) => clampCount(counts[day], maxPerDay);
+
+  const toggleFocus = (part: string) => {
+    setFocus((current) =>
+      current.includes(part)
+        ? current.filter((p) => p !== part)
+        : [...current, part],
+    );
+  };
 
   /** The auto periodization pattern — the starting point, not a straitjacket. */
   const applyAutoDayTypes = () => {
@@ -111,16 +183,27 @@ export function BuildRoutineDialog({
 
   /** Client preview of what the server will build — same inputs, same output. */
   const preview = useMemo(() => {
-    if (step !== 3) return [];
+    if (step !== 4) return [];
     return generateRoutine({
       days: sortedDays,
-      counts: sortedDays.map((day) => counts[day] ?? 3),
+      counts: sortedDays.map((day) => clampCount(counts[day], maxPerDay)),
       dayTypes: sortedDays.map((day) => dayTypes[day] ?? "STANDARD"),
       exercises: catalog,
-      equipment: equipment === "MIX" ? null : equipment,
+      equipment: equipmentFilter,
       difficulty,
+      focus: liveFocus,
     });
-  }, [step, sortedDays, counts, dayTypes, catalog, equipment, difficulty]);
+  }, [
+    step,
+    sortedDays,
+    counts,
+    maxPerDay,
+    dayTypes,
+    catalog,
+    equipmentFilter,
+    difficulty,
+    liveFocus,
+  ]);
 
   const toggleDay = (value: number) => {
     if (days.includes(value)) {
@@ -133,7 +216,34 @@ export function BuildRoutineDialog({
   };
 
   const picked = new Set(days);
-  const totalExercises = days.reduce((sum, day) => sum + (counts[day] ?? 3), 0);
+  const totalExercises = sortedDays.reduce((sum, day) => sum + countOf(day), 0);
+
+  // Kinds of work the week's days ask for that the focus can't supply — the
+  // generator borrows the nearest kind, and the person should know it will.
+  const missingKinds: ExerciseType[] = [];
+  if (focused) {
+    const present = new Set(focusPool.map((exercise) => exercise.type));
+    const needed = new Set<ExerciseType>();
+    for (const day of sortedDays) {
+      const type = dayTypeOf(day);
+      if (type === "FLOW") needed.add("FLOW");
+      else if (type === "RECOVERY") needed.add("MOBILITY");
+      else {
+        needed.add("STRENGTH");
+        if (countOf(day) > 1) needed.add("MOBILITY");
+      }
+    }
+    for (const kind of needed) if (!present.has(kind)) missingKinds.push(kind);
+  }
+
+  const previewIds = preview.map((slot) => slot.exerciseId);
+  const previewRepeats = previewIds.length - new Set(previewIds).size;
+  const previewMultiHit = focused
+    ? preview.filter((slot) => {
+        const exercise = catalog.find((e) => e.id === slot.exerciseId);
+        return exercise ? focusHits(exercise, liveFocus).length > 1 : false;
+      }).length
+    : 0;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -141,7 +251,7 @@ export function BuildRoutineDialog({
         <DialogHeader>
           <DialogTitle className="font-display">Build your routine</DialogTitle>
           <DialogDescription>
-            Step {step} of 3 — up to five exercises a day, your call.
+            Step {step} of 4 — up to five exercises a day, your call.
           </DialogDescription>
         </DialogHeader>
 
@@ -295,10 +405,105 @@ export function BuildRoutineDialog({
 
         {step === 2 && (
           <div className="space-y-3">
+            <p className="text-label text-muted-foreground">
+              Which body parts should the week work? Every exercise will hit at
+              least one of them, and ones that hit several are picked first.
+              Leave it empty for the whole body.
+            </p>
+
+            <div className="border-border bg-card grid grid-cols-2 justify-items-center gap-2 rounded-lg border p-3">
+              <BodyMap
+                side="front"
+                compact
+                selected={liveFocus}
+                onToggle={toggleFocus}
+                counts={partCounts}
+              />
+              <BodyMap
+                side="back"
+                compact
+                selected={liveFocus}
+                onToggle={toggleFocus}
+                counts={partCounts}
+              />
+            </div>
+
+            <div
+              role="group"
+              aria-label="Body parts to focus on"
+              className="flex flex-wrap gap-1.5"
+            >
+              {FOCUS_BODY_PARTS.map((part) => {
+                const count = partCounts[part] ?? 0;
+                const on = liveFocus.includes(part);
+                return (
+                  <button
+                    key={part}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={count === 0}
+                    onClick={() => toggleFocus(part)}
+                    title={
+                      count === 0
+                        ? "Nothing on this equipment works it"
+                        : `${count} ${count === 1 ? "exercise" : "exercises"}`
+                    }
+                    className={cn(
+                      "border-border hover:bg-accent inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-label transition-colors",
+                      "disabled:pointer-events-none disabled:opacity-40",
+                      on && "border-primary bg-accent",
+                    )}
+                  >
+                    {bodyPartLabel(part)}
+                    <span className="text-muted-foreground tnum text-micro">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-muted-foreground min-h-10 text-label" aria-live="polite">
+              {focused
+                ? `${focusPool.length} ${focusPool.length === 1 ? "exercise works" : "exercises work"} ${focusPhrase(liveFocus)}${
+                    multiHit > 0
+                      ? ` — ${multiHit} of them ${multiHit === 1 ? "works" : "work"} more than one.`
+                      : "."
+                  }`
+                : "Whole body — the full corrective catalog."}
+            </p>
+
+            <div className="flex items-center justify-between gap-2">
+              <Button type="button" variant="ghost" onClick={() => setStep(1)}>
+                <ArrowLeft className="size-4" aria-hidden />
+                Back
+              </Button>
+              <div className="flex items-center gap-2">
+                {focused && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="text-muted-foreground"
+                    onClick={() => setFocus([])}
+                  >
+                    Clear
+                  </Button>
+                )}
+                <Button type="button" onClick={() => setStep(3)}>
+                  Next
+                  <ArrowRight className="size-4" aria-hidden />
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-label text-muted-foreground">
-                Set how many exercises each day carries — 1 to 5 — and what
-                each day is for.
+                Set how many exercises each day carries — 1 to {maxPerDay} — and
+                what each day is for.
               </p>
               <Button
                 type="button"
@@ -318,7 +523,7 @@ export function BuildRoutineDialog({
 
             <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
               {WEEKDAYS.filter((day) => picked.has(day.value)).map((day) => {
-                const count = counts[day.value] ?? 3;
+                const count = countOf(day.value);
                 const dayType = dayTypeOf(day.value);
                 return (
                   <div
@@ -335,7 +540,10 @@ export function BuildRoutineDialog({
                           onClick={() =>
                             setCounts((current) => ({
                               ...current,
-                              [day.value]: Math.max(1, (current[day.value] ?? 3) - 1),
+                              [day.value]: Math.max(
+                                1,
+                                clampCount(current[day.value], maxPerDay) - 1,
+                              ),
                             }))
                           }
                           className="border-border hover:bg-accent disabled:text-muted-foreground/40 flex size-6 items-center justify-center rounded-md border text-label transition-colors"
@@ -351,11 +559,14 @@ export function BuildRoutineDialog({
                         <button
                           type="button"
                           aria-label={"More exercises on " + day.long}
-                          disabled={count >= 5 || dayType === "FLOW"}
+                          disabled={count >= maxPerDay || dayType === "FLOW"}
                           onClick={() =>
                             setCounts((current) => ({
                               ...current,
-                              [day.value]: Math.min(5, (current[day.value] ?? 3) + 1),
+                              [day.value]: Math.min(
+                                maxPerDay,
+                                clampCount(current[day.value], maxPerDay) + 1,
+                              ),
                             }))
                           }
                           className="border-border hover:bg-accent disabled:text-muted-foreground/40 flex size-6 items-center justify-center rounded-md border text-label transition-colors"
@@ -391,16 +602,45 @@ export function BuildRoutineDialog({
                 {totalExercises} exercises
               </Badge>
               <Badge variant="outline" className="text-muted-foreground">
-                ≤5 per day
+                ≤{maxPerDay} per day
               </Badge>
+              {focused && (
+                <Badge variant="outline" className="text-muted-foreground">
+                  {focusPool.length} in your focus
+                </Badge>
+              )}
             </div>
 
+            {focused && (
+              <div className="text-muted-foreground space-y-1 text-label">
+                {maxPerDay < MAX_EXERCISES_PER_DAY && (
+                  <p>
+                    Only {focusPool.length} {focusPool.length === 1 ? "exercise works" : "exercises work"}{" "}
+                    {focusPhrase(liveFocus)}, so a day holds at most {maxPerDay}.
+                  </p>
+                )}
+                {totalExercises > focusPool.length && (
+                  <p>
+                    {totalExercises} slots from {focusPool.length} exercises —
+                    each gets used once before any repeats on another day.
+                  </p>
+                )}
+                {missingKinds.length > 0 && (
+                  <p>
+                    No {missingKinds.map((kind) => KIND_NOUN[kind]).join(" or ")}{" "}
+                    works {focusPhrase(liveFocus)}, so those slots borrow the
+                    nearest kind of work.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="flex justify-between">
-              <Button type="button" variant="ghost" onClick={() => setStep(1)}>
+              <Button type="button" variant="ghost" onClick={() => setStep(2)}>
                 <ArrowLeft className="size-4" aria-hidden />
                 Back
               </Button>
-              <Button type="button" onClick={() => setStep(3)}>
+              <Button type="button" onClick={() => setStep(4)}>
                 Preview exercises
                 <ArrowRight className="size-4" aria-hidden />
               </Button>
@@ -408,11 +648,14 @@ export function BuildRoutineDialog({
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="space-y-3">
             <p className="text-label text-muted-foreground">
-              Here is the week the generator built — save it when it looks right,
-              and you can swap any exercise from the routine after.
+              {focused
+                ? `Here is the week, built around ${focusPhrase(liveFocus)} — `
+                : "Here is the week the generator built — "}
+              save it when it looks right, and you can swap any exercise from
+              the routine after.
             </p>
 
             <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
@@ -433,13 +676,21 @@ export function BuildRoutineDialog({
                     <ol className="divide-y">
                       {daySlots.map((slot) => {
                         const exercise = catalog.find((e) => e.id === slot.exerciseId);
+                        const hits = exercise && focused ? focusHits(exercise, liveFocus) : [];
                         return (
                           <li key={slot.position} className="flex items-center gap-2.5 px-3 py-2">
                             <span className="text-muted-foreground tnum text-label w-4 text-center">
                               {slot.position + 1}
                             </span>
-                            <span className="text-label min-w-0 flex-1 truncate">
-                              {nameById.get(slot.exerciseId) ?? "—"}
+                            <span className="min-w-0 flex-1">
+                              <span className="text-label block truncate">
+                                {nameById.get(slot.exerciseId) ?? "—"}
+                              </span>
+                              {hits.length > 0 && (
+                                <span className="text-muted-foreground text-micro block truncate">
+                                  {hits.map(bodyPartLabel).join(" · ")}
+                                </span>
+                              )}
                             </span>
                             {exercise?.equipment === "YOGA" ? (
                               <Sparkles className="text-muted-foreground size-3.5" aria-hidden />
@@ -460,8 +711,18 @@ export function BuildRoutineDialog({
                 {preview.length} exercises
               </Badge>
               <Badge variant="outline" className="text-muted-foreground">
-                ≤5 per day
+                ≤{maxPerDay} per day
               </Badge>
+              {previewMultiHit > 0 && (
+                <Badge variant="outline" className="text-muted-foreground">
+                  {previewMultiHit} work 2+ of your parts
+                </Badge>
+              )}
+              {previewRepeats > 0 && (
+                <Badge variant="outline" className="text-muted-foreground">
+                  {previewRepeats} {previewRepeats === 1 ? "repeat" : "repeats"}
+                </Badge>
+              )}
             </div>
 
             <form action={formAction} className="flex justify-between gap-2">
@@ -469,7 +730,7 @@ export function BuildRoutineDialog({
                 type="button"
                 variant="ghost"
                 disabled={pending}
-                onClick={() => setStep(2)}
+                onClick={() => setStep(3)}
               >
                 <ArrowLeft className="size-4" aria-hidden />
                 Back
@@ -485,7 +746,7 @@ export function BuildRoutineDialog({
                   key={"count-" + day}
                   type="hidden"
                   name="counts[]"
-                  value={counts[day] ?? 3}
+                  value={countOf(day)}
                 />
               ))}
               {sortedDays.map((day) => (
@@ -496,7 +757,10 @@ export function BuildRoutineDialog({
                   value={dayTypeOf(day)}
                 />
               ))}
-              <Button type="submit" disabled={pending}>
+              {liveFocus.map((part) => (
+                <input key={"focus-" + part} type="hidden" name="focusParts[]" value={part} />
+              ))}
+              <Button type="submit" disabled={pending || preview.length === 0}>
                 {pending ? "Building…" : "Save this routine"}
               </Button>
             </form>

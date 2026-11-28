@@ -1,8 +1,10 @@
 /**
  * Statistics summary logic — pure functions, no React, no Prisma.
  *
- * The statistics page shows one 2-week (14-day) window at a time and answers
- * two questions per day:
+ * The statistics page shows one rolling window at a time (defaulting to 1 week
+ * / 7 days on the web app, configurable in Settings up to 4 weeks; the desktop
+ * companion keeps its fixed 2-week / 14-day view) and answers two questions
+ * per day:
  *   1. Of the habits and Mind/Heart practices you selected, how many did you
  *      complete out of the ones that were actually active that day?
  *   2. How much productive time did you track that day?
@@ -17,43 +19,119 @@ import type { MindTab } from "@/lib/mind-tabs";
 import type { HeartTab } from "@/lib/heart-tabs";
 import type { TimerMode } from "@/lib/timer-math";
 
-/** Each statistics view covers two weeks (14 days) so the page stays calm. */
-export const WINDOW_DAYS = 14;
+/** Allowed /stats window lengths (in days) selectable in web Settings. */
+export const STATS_WINDOW_OPTIONS = [
+  { days: 7, label: "1 week" },
+  { days: 14, label: "2 weeks" },
+  { days: 21, label: "3 weeks" },
+  { days: 28, label: "4 weeks" },
+] as const;
+
+export type StatsWindowDays = (typeof STATS_WINDOW_OPTIONS)[number]["days"];
+
+/** Default /stats window on the web app: 1 week (7 days). */
+export const DEFAULT_STATS_WINDOW_DAYS: StatsWindowDays = 7;
+
+/** Fixed window length for the Ubuntu desktop companion (2 weeks / 14 days). */
+export const DESKTOP_STATS_WINDOW_DAYS: StatsWindowDays = 14;
+
+/** Default web statistics window length in days. */
+export const WINDOW_DAYS: StatsWindowDays = DEFAULT_STATS_WINDOW_DAYS;
+
+/** Coerce any stored or external window value to a supported option (default 7). */
+export function normalizeStatsWindowDays(
+  value: number | null | undefined,
+): StatsWindowDays {
+  for (const opt of STATS_WINDOW_OPTIONS) {
+    if (opt.days === value) return opt.days;
+  }
+  return DEFAULT_STATS_WINDOW_DAYS;
+}
+
+export type StatsWindowLabels = {
+  /** e.g. "Last 1 week", "Last 2 weeks" */
+  latest: string;
+  /** e.g. "Previous week", "Previous 2 weeks" */
+  prev: string;
+  /** e.g. "Next week", "Next 2 weeks" */
+  next: string;
+  /** e.g. "this week", "these 2 weeks" */
+  period: string;
+};
+
+/** Human-readable copy for a statistics window length (in days). */
+export function statsWindowLabels(windowDays: number): StatsWindowLabels {
+  const days =
+    Number.isInteger(windowDays) && windowDays >= 1
+      ? windowDays
+      : DEFAULT_STATS_WINDOW_DAYS;
+
+  if (days % 7 === 0) {
+    const weeks = days / 7;
+    if (weeks === 1) {
+      return {
+        latest: "Last 1 week",
+        prev: "Previous week",
+        next: "Next week",
+        period: "this week",
+      };
+    }
+    return {
+      latest: `Last ${weeks} weeks`,
+      prev: `Previous ${weeks} weeks`,
+      next: `Next ${weeks} weeks`,
+      period: `these ${weeks} weeks`,
+    };
+  }
+
+  return {
+    latest: `Last ${days} days`,
+    prev: `Previous ${days} days`,
+    next: `Next ${days} days`,
+    period: `these ${days} days`,
+  };
+}
 
 export type StatsWindow = {
   from: Date;
   to: Date;
   fromISO: string;
   endISO: string;
+  windowDays: number;
   /** True when the window ends on today. */
   isLatest: boolean;
-  /** `end` query param for the preceding 2-week window. */
+  /** `end` query param for the preceding window. */
   prevEndISO: string;
   /**
-   * `end` query param for the following 2-week window, `"latest"` when the
+   * `end` query param for the following window, `"latest"` when the
    * next step lands on today (clean `/stats`), or null when already on latest.
    */
   nextEndISO: string | null;
 };
 
 /**
- * Resolve a 14-day window ending on `endParam` (clamped to `today`).
- * Invalid or future dates degrade quietly to the latest 2 weeks.
+ * Resolve a rolling `windowDays` window ending on `endParam` (clamped to `today`).
+ * Invalid or future dates degrade quietly to the latest window.
  */
 export function resolveStatsWindow(
   today: Date,
   endParam?: string | null,
+  windowDays: number = DEFAULT_STATS_WINDOW_DAYS,
 ): StatsWindow {
+  const days =
+    Number.isInteger(windowDays) && windowDays >= 1
+      ? windowDays
+      : DEFAULT_STATS_WINDOW_DAYS;
   const parsed = endParam ? parseLocalDate(endParam) : null;
   const to =
     parsed && parsed.getTime() < today.getTime() ? parsed : today;
-  const from = addDays(to, -(WINDOW_DAYS - 1));
+  const from = addDays(to, -(days - 1));
   const isLatest = to.getTime() >= today.getTime();
   const prevEnd = addDays(from, -1);
 
   let nextEndISO: string | null = null;
   if (!isLatest) {
-    const candidate = addDays(to, WINDOW_DAYS);
+    const candidate = addDays(to, days);
     nextEndISO =
       candidate.getTime() >= today.getTime() ? "latest" : toISODate(candidate);
   }
@@ -63,6 +141,7 @@ export function resolveStatsWindow(
     to,
     fromISO: toISODate(from),
     endISO: toISODate(to),
+    windowDays: days,
     isLatest,
     prevEndISO: toISODate(prevEnd),
     nextEndISO,
@@ -164,6 +243,7 @@ export type StatsDayRecord = {
 
 export type StatsOverview = {
   endISO: string;
+  windowDays: number;
   windowLabel: string;
   isLatest: boolean;
   prevEndISO: string;
@@ -174,7 +254,7 @@ export type StatsOverview = {
   endingSummaryEnabled: boolean;
   /** All active habits + Settings-enabled Mind & Heart practices, in display order. */
   items: TrackableItem[];
-  /** Dense 14-day series, oldest first. */
+  /** Dense series of `windowDays` days, oldest first. */
   days: StatsDayRecord[];
 };
 

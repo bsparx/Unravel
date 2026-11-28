@@ -148,3 +148,14 @@ export function goalShort(goal: ExerciseGoal): string {
 export function bodyPartLabel(part: string): string {
   return BODY_PART_LABELS[part] ?? part;
 }
+
+/**
+ * A routine's focus as a phrase for the middle of a sentence: "chest",
+ * "chest & glutes", "chest, glutes & neck". Lowercase, because it always
+ * follows words ("built around …", "works …").
+ */
+export function focusPhrase(parts: readonly string[]): string {
+  const words = parts.map((part) => bodyPartLabel(part).toLowerCase());
+  if (words.length <= 1) return words[0] ?? "";
+  return `${words.slice(0, -1).join(", ")} & ${words[words.length - 1]}`;
+}

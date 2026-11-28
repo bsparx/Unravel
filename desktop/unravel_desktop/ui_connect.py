@@ -188,7 +188,7 @@ class ConnectView(Gtk.Box):
 
         def worker() -> None:
             try:
-                res: AuthResult = flow.run(timeout_seconds=180.0)
+                res: AuthResult = flow.run(timeout_seconds=600.0)
                 GLib.idle_add(self._finish_success, server_url, res.token, res.user_name, res.user_email)
             except Exception as exc:
                 GLib.idle_add(self._finish_error, str(exc))

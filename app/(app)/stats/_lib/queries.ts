@@ -37,6 +37,7 @@ import {
   MIND_PRACTICE_LABELS,
   heartItemId,
   mindItemId,
+  normalizeStatsWindowDays,
   resolveStatsWindow,
   type DayItemEntry,
   type DaySessionEntry,
@@ -49,8 +50,9 @@ import type { TimerMode } from "@/lib/timer-math";
 
 /**
  * Shared statistics read over any inclusive `[from, to]` local-date range.
- * Powers both `/stats` (14 days) and `/close` Ending Summary (56-day lookback
- * for monthly and weekday averages) so both surfaces use identical logic.
+ * Powers `/stats` (configurable window, 7 days by default), the desktop stats
+ * API (14 days), and `/close` Ending Summary (56-day lookback for monthly and
+ * weekday averages) so every surface uses identical logic.
  */
 export async function getStatsRange(
   user: User,
@@ -845,14 +847,19 @@ export async function getStatsRange(
 }
 
 /**
- * Everything /stats needs for one 2-week (14-day) window, in one round trip.
+ * Everything /stats needs for one rolling window, in one round trip.
+ * Uses `user.statsWindowDays` on the web app (default 7 days / 1 week), or an
+ * explicit `windowDaysOverride` (e.g. 14 days for the Ubuntu desktop app).
  */
 export async function getStatsOverview(
   user: User,
   endParam?: string | null,
+  windowDaysOverride?: number,
 ): Promise<StatsOverview> {
   const today = todayLocal(user.timezone);
-  const win = resolveStatsWindow(today, endParam);
+  const windowDays =
+    windowDaysOverride ?? normalizeStatsWindowDays(user.statsWindowDays);
+  const win = resolveStatsWindow(today, endParam, windowDays);
   const { items, days, todayISO } = await getStatsRange(user, win.from, win.to);
 
   const dayMonthFmt = new Intl.DateTimeFormat("en-GB", {
@@ -870,6 +877,7 @@ export async function getStatsOverview(
 
   return {
     endISO: win.endISO,
+    windowDays: win.windowDays,
     windowLabel,
     isLatest: win.isLatest,
     prevEndISO: win.prevEndISO,

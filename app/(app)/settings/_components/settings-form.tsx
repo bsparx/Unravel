@@ -25,6 +25,10 @@ import {
 } from "@/components/ui/select";
 import { WEEKDAYS } from "@/lib/dates";
 import type { FastKindId, FastWindow } from "@/lib/fasting";
+import {
+  STATS_WINDOW_OPTIONS,
+  type StatsWindowDays,
+} from "@/lib/stats-summary";
 import { idleState } from "@/lib/validation";
 
 import { updateSettings } from "../actions";
@@ -61,6 +65,7 @@ export type SettingsValues = {
   bodyExercisesSceneEnabled: boolean;
   bodyFastingSceneEnabled: boolean;
   endingSummaryEnabled: boolean;
+  statsWindowDays: StatsWindowDays;
   fastKind: FastKindId;
   fastEatStart: number;
   fastEatEnd: number;
@@ -524,6 +529,40 @@ export function SettingsForm({
             hint="When closing the day, compare today's habits and hours against your monthly and weekday averages, note what worked, what to try tomorrow, and what to avoid — and count the summary itself as a daily habit in Statistics."
             defaultChecked={values.endingSummaryEnabled}
           />
+        </section>
+
+        <section id="stats" className="scroll-mt-8 space-y-4">
+          <div>
+            <h2 className="font-display text-title">Statistics</h2>
+            <p className="text-muted-foreground text-label">
+              How many days each rolling window on the Statistics page shows at
+              once. Defaults to 1 week so the overview stays quick to scan.
+            </p>
+          </div>
+
+          <div className="max-w-xs space-y-2">
+            <Label htmlFor="statsWindowDays">Default range</Label>
+            <Select
+              name="statsWindowDays"
+              defaultValue={String(values.statsWindowDays)}
+            >
+              <SelectTrigger id="statsWindowDays" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATS_WINDOW_OPTIONS.map((option) => (
+                  <SelectItem key={option.days} value={String(option.days)}>
+                    {option.label} ({option.days} days)
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {error("statsWindowDays") && (
+              <p role="alert" className="text-destructive text-label">
+                {error("statsWindowDays")}
+              </p>
+            )}
+          </div>
         </section>
 
         <div className="border-border border-t pt-6">

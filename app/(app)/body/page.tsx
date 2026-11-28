@@ -153,6 +153,7 @@ async function loadExercises(user: User): Promise<ExercisesData> {
     routineId: routine?.id ?? null,
     equipment: routine?.equipment ?? "MIX",
     difficulty: routine?.difficulty ?? "CHALLENGING",
+    focusParts: routine?.focusParts ?? [],
     daysOfWeek,
     dayTypes: routine?.dayTypes ?? [],
     slots:

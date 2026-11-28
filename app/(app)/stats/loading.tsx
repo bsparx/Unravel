@@ -36,7 +36,7 @@ export default function Loading() {
           </div>
 
           <div className="grid grid-cols-7 gap-2.5">
-            {Array.from({ length: 14 }).map((_, i) => (
+            {Array.from({ length: 7 }).map((_, i) => (
               <Skeleton
                 key={i}
                 className="h-14 rounded-xl sm:h-[112px] sm:rounded-2xl"

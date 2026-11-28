@@ -16,10 +16,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
+  bodyPartLabel,
   EXERCISE_DIFFICULTY_LABELS,
+  focusPhrase,
   goalShort,
 } from "@/lib/exercise-labels";
-import type { ExerciseDifficulty, ExerciseGoal } from "@/lib/exercise-routine";
+import {
+  focusHits,
+  type ExerciseDifficulty,
+  type ExerciseGoal,
+} from "@/lib/exercise-routine";
 import { idleState } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +37,10 @@ export type SwapCatalogExercise = {
   equipment: "YOGA" | "DUMBBELL";
   goal: ExerciseGoal;
   difficulty: ExerciseDifficulty;
+  bodyParts: string[];
 };
+
+const NO_FOCUS: readonly string[] = [];
 
 export function SwapDialog({
   routineId,
@@ -39,6 +48,7 @@ export function SwapDialog({
   position,
   current,
   catalog,
+  focus = NO_FOCUS,
   onClose,
 }: {
   routineId: string;
@@ -46,10 +56,14 @@ export function SwapDialog({
   position: number;
   current: SwapCatalogExercise;
   catalog: SwapCatalogExercise[];
+  /** The routine's body-part focus. A swap may leave it, but starts inside. */
+  focus?: readonly string[];
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [equipment, setEquipment] = useState<"YOGA" | "DUMBBELL" | "ALL">("ALL");
+  const focused = focus.length > 0;
+  const [onFocus, setOnFocus] = useState(focused);
 
   const [state, formAction, pending] = useActionState(swapRoutineExercise, idleState);
 
@@ -64,13 +78,21 @@ export function SwapDialog({
 
   const candidates = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return catalog.filter(
-      (exercise) =>
-        exercise.id !== current.id &&
-        (equipment === "ALL" || exercise.equipment === equipment) &&
-        (needle === "" || exercise.name.toLowerCase().includes(needle)),
-    );
-  }, [catalog, current.id, query, equipment]);
+    const matches = catalog
+      .filter(
+        (exercise) =>
+          exercise.id !== current.id &&
+          (equipment === "ALL" || exercise.equipment === equipment) &&
+          (needle === "" || exercise.name.toLowerCase().includes(needle)),
+      )
+      .map((exercise) => ({ exercise, hits: focusHits(exercise, focus) }));
+    if (!onFocus) return matches;
+    // Inside the focus, the moves that work the most of it lead; the sort is
+    // stable, so ties keep the catalog's own order.
+    return matches
+      .filter((match) => match.hits.length > 0)
+      .sort((a, b) => b.hits.length - a.hits.length);
+  }, [catalog, current.id, query, equipment, focus, onFocus]);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -109,6 +131,21 @@ export function SwapDialog({
             <ToggleGroupItem value="YOGA">Yoga</ToggleGroupItem>
             <ToggleGroupItem value="DUMBBELL">Dumbbells</ToggleGroupItem>
           </ToggleGroup>
+
+          {focused && (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={onFocus ? "FOCUS" : "ANY"}
+              onValueChange={(value) => value && setOnFocus(value === "FOCUS")}
+              className="justify-start"
+            >
+              <ToggleGroupItem value="FOCUS" title={`Works ${focusPhrase(focus)}`}>
+                In your focus
+              </ToggleGroupItem>
+              <ToggleGroupItem value="ANY">Any body part</ToggleGroupItem>
+            </ToggleGroup>
+          )}
         </div>
 
         <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
@@ -117,7 +154,7 @@ export function SwapDialog({
               Nothing matches — try a different search or filter.
             </p>
           )}
-          {candidates.map((exercise) => (
+          {candidates.map(({ exercise, hits }) => (
             <button
               key={exercise.id}
               type="submit"
@@ -130,7 +167,14 @@ export function SwapDialog({
                 "disabled:opacity-60",
               )}
             >
-              <span className="text-body">{exercise.name}</span>
+              <span className="min-w-0">
+                <span className="text-body block">{exercise.name}</span>
+                {hits.length > 0 && (
+                  <span className="text-muted-foreground text-micro block">
+                    {hits.map(bodyPartLabel).join(" · ")}
+                  </span>
+                )}
+              </span>
               <span className="flex shrink-0 items-center gap-1.5">
                 <Badge variant="secondary">{goalShort(exercise.goal)}</Badge>
                 <Badge variant="outline" className="text-muted-foreground">
