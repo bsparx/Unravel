@@ -1,18 +1,20 @@
 import { BODY_TABS, type BodyTab } from "@/lib/body-tabs";
 import { HEART_TABS, type HeartTab } from "@/lib/heart-tabs";
 import { MIND_TABS, type MindTab } from "@/lib/mind-tabs";
+import { SKILL_TABS, type SkillTab } from "@/lib/skill-tabs";
 import { TEND_DAYS, type Tending } from "@/lib/tending";
 
-/** Every practice that keeps a scene: Heart's, Mind's, and Body's. */
-export type SceneKey = MindTab | HeartTab | BodyTab;
-export const SCENE_KEYS: readonly SceneKey[] = [...HEART_TABS, ...MIND_TABS, ...BODY_TABS];
+/** Every practice that keeps a scene: Heart's, Mind's, Body's and Skills'. */
+export type SceneKey = MindTab | HeartTab | BodyTab | SkillTab;
+export const SCENE_KEYS: readonly SceneKey[] = [...HEART_TABS, ...MIND_TABS, ...BODY_TABS, ...SKILL_TABS];
 
 /**
- * The scenes, one per practice on Heart, Mind and Body. Each is the practice
- * itself, made into a place: sitting tends a garden, reading builds a
+ * The scenes, one per practice on Heart, Mind, Body and Skills. Each is the
+ * practice itself, made into a place: sitting tends a garden, reading builds a
  * library, gratitude raises a village, disputing a thought clears a river,
- * a brain dump drops ballast so the balloon can climb, and the five daily
- * prayers light a town in the snow.
+ * a brain dump drops ballast so the balloon can climb, the five daily
+ * prayers light a town in the snow, and learning to code builds a station in
+ * orbit, one module at a time.
  *
  * Each has sixty things that come into it, one more for each day you keep
  * the practice and one fewer for each scheduled day you miss (off-schedule
@@ -811,6 +813,78 @@ export const SCENES: Record<SceneKey, Scene> = {
       ["full-table", "the table full"],
       ["quiet", "the quiet after iftar"],
       ["glow", "the amber light of dusk"],
+    ]),
+  },
+  development: {
+    // Each day you learn something adds a part to a station in orbit: modules
+    // the way code is built, one small piece on another, until the sun comes
+    // up over the Earth's rim and catches the whole of it.
+    title: "The orbital station",
+    noun: "station",
+    whole: "The station is complete, and the sun is coming up over the Earth.",
+    base: "the curve of the Earth, and an empty orbit",
+    act: "Learn something today",
+    stages: stages([
+      ["core", "the core module"],
+      ["atmosphere", "the blue glow of the air"],
+      ["core-lights", "light in the core's portholes"],
+      ["pylon", "a pylon up from the core"],
+      ["truss-center", "the first length of truss"],
+      ["stars", "more stars coming out"],
+      ["truss-left", "the truss, reaching left"],
+      ["wing-1", "a first solar wing"],
+      ["clouds", "clouds over the sea"],
+      ["truss-right", "the truss, reaching right"],
+      ["wing-2", "a second solar wing"],
+      ["moon", "the moon"],
+      ["node-left", "a node on the core's left"],
+      ["node-right", "a node on the core's right"],
+      ["dish", "a dish on the mast"],
+      ["lab-left", "the first lab"],
+      ["city-lights", "city lights on the night side"],
+      ["wing-3", "a third solar wing"],
+      ["lab-right", "a second lab"],
+      ["planet", "a ringed planet, far off"],
+      ["wing-4", "a fourth solar wing"],
+      ["lab-lights", "lights in the labs"],
+      ["radiator-left", "a radiator to shed the heat"],
+      ["shooting-star", "a shooting star"],
+      ["radiator-right", "a second radiator"],
+      ["airlock", "an airlock"],
+      ["capsule", "a crew capsule, docked"],
+      ["nebula", "a far nebula"],
+      ["running-lights", "running lights along the truss"],
+      ["cupola", "a cupola, looking down"],
+      ["storm", "a storm turning over the sea"],
+      ["arm", "a robotic arm"],
+      ["beacon", "a beacon blinking on the mast"],
+      ["satellite", "a small satellite drifting past"],
+      ["crew", "someone at the cupola window"],
+      ["cargo", "a cargo ship, docked"],
+      ["milky-way", "the Milky Way"],
+      ["spacewalker", "a spacewalker on a tether"],
+      ["greenhouse", "a greenhouse growing in the lab"],
+      ["comet", "a comet"],
+      ["patch", "a mission patch on the hull"],
+      ["docking-lights", "green lights at the docking ports"],
+      ["more-cities", "more cities lit below"],
+      ["supply-ship", "a supply ship on approach"],
+      ["drone", "a little inspection drone"],
+      ["galaxy", "a spiral galaxy"],
+      ["aurora", "the aurora over the pole"],
+      ["gold-foil", "gold foil on the modules"],
+      ["telescope", "a space telescope"],
+      ["weather-sat", "a weather satellite, lower down"],
+      ["lightning", "lightning in the storm"],
+      ["tool-bag", "a tool bag, drifting away"],
+      ["moon-lights", "lights on the moon"],
+      ["satellite-train", "a string of satellites passing"],
+      ["rocket", "a rocket rising from the Earth"],
+      ["meteor-shower", "a meteor shower"],
+      ["windows", "a light in every window"],
+      ["first-light", "first light on the Earth's rim"],
+      ["sunlit", "the station catching the sun"],
+      ["sunrise", "the sun, rising over the Earth"],
     ]),
   },
 };

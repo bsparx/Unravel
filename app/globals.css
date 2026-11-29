@@ -2677,6 +2677,158 @@
   --orchard-thyme: #4e6b58;
 }
 
+/* Skills scene: The orbital station (Development). Light: a dusk in orbit,
+   periwinkle to rose over a bright blue Earth. Dark: deep space, the Earth's
+   night side lit with cities. The station's hull stays sunlit in both. */
+:root {
+  --station-dot: #5b5fd6;
+  --station-sky-1: #43479b;
+  --station-sky-2: #8a7fd0;
+  --station-sky-3: #f1b4cf;
+  --station-star: #ffffff;
+  --station-milky: #ffffff;
+  --station-nebula-1: #ff9fcf;
+  --station-nebula-2: #8fe8ef;
+  --station-galaxy: #ffd6f0;
+  --station-planet: #f2b48c;
+  --station-planet-shade: #c97d62;
+  --station-ring: #fbe2c8;
+  --station-moon: #fbf3e0;
+  --station-moon-shade: #d9cbb5;
+  --station-crater: rgba(150, 128, 108, 0.22);
+  --station-comet: #effcff;
+  --station-ocean: #5aa8dc;
+  --station-ocean-deep: #3672b8;
+  --station-land: #8cc99c;
+  --station-land-2: #dcc890;
+  --station-cloud: rgba(255, 255, 255, 0.82);
+  --station-night: #2b2a70;
+  --station-city: #ffd46b;
+  --station-atmo: #b8ebff;
+  --station-atmo-outer: #d6f2ff;
+  --station-aurora-1: #7cf5c0;
+  --station-aurora-2: #c49cff;
+  --station-sun: #fff6d2;
+  --station-sun-glow: #ffd49a;
+  --station-rim: #ffe1a2;
+  --station-hull: #f6f7fb;
+  --station-hull-shade: #cbcfe2;
+  --station-hull-dark: #8d93b2;
+  --station-rib: rgba(80, 86, 130, 0.25);
+  --station-truss: #c6cadc;
+  --station-truss-line: #8a8faf;
+  --station-solar-1: #2c4192;
+  --station-solar-2: #5170cf;
+  --station-solar-cell: rgba(185, 205, 255, 0.45);
+  --station-solar-frame: #e2e6f3;
+  --station-sheen: rgba(255, 255, 255, 0.16);
+  --station-radiator: #fbfcff;
+  --station-radiator-line: #c9cde0;
+  --station-gold: #f0c05a;
+  --station-gold-shade: #c8923a;
+  --station-patch: #3a3f8f;
+  --station-glass: #5b6aa8;
+  --station-window: #ffe08f;
+  --station-window-glow: #ffcf70;
+  --station-green: #45e59a;
+  --station-red: #ff5d73;
+  --station-plant: #3fae5e;
+  --station-plant-light: #c9f5c8;
+  --station-crew: #3a3150;
+  --station-suit: #ffffff;
+  --station-visor: #f2b04a;
+  --station-tether: rgba(255, 255, 255, 0.85);
+  --station-drone: #7d86c9;
+  --station-thrust: #a8ecff;
+  --station-trail: #ffffff;
+
+  /* The five languages on the Development roadmaps. */
+  --lang-python: #3776ab;
+  --lang-python-ink: #ffffff;
+  --lang-javascript: #f0d31b;
+  --lang-javascript-ink: #2b2700;
+  --lang-java: #e0700f;
+  --lang-java-ink: #2a1200;
+  --lang-rust: #b7410e;
+  --lang-rust-ink: #ffffff;
+  --lang-go: #00a3cc;
+  --lang-go-ink: #00222b;
+}
+
+.dark {
+  --station-dot: #9aa2ff;
+  --station-sky-1: #03050f;
+  --station-sky-2: #0b1236;
+  --station-sky-3: #222466;
+  --station-star: #ffffff;
+  --station-milky: #c9d4ff;
+  --station-nebula-1: #c04f9a;
+  --station-nebula-2: #2fa6b8;
+  --station-galaxy: #d6b8ff;
+  --station-planet: #d99a72;
+  --station-planet-shade: #8e5640;
+  --station-ring: #e8c6a4;
+  --station-moon: #f3ecdc;
+  --station-moon-shade: #a89c88;
+  --station-crater: rgba(90, 80, 70, 0.32);
+  --station-comet: #d9f6ff;
+  --station-ocean: #1b4f84;
+  --station-ocean-deep: #0d2b55;
+  --station-land: #2b6652;
+  --station-land-2: #6e6342;
+  --station-cloud: rgba(220, 230, 255, 0.66);
+  --station-night: #020518;
+  --station-city: #ffcf5a;
+  --station-atmo: #59b9ff;
+  --station-atmo-outer: #2f7fd0;
+  --station-aurora-1: #46f0a0;
+  --station-aurora-2: #a06bff;
+  --station-sun: #fff4d0;
+  --station-sun-glow: #ffb86b;
+  --station-rim: #ffd08a;
+  --station-hull: #dfe2ef;
+  --station-hull-shade: #9aa0bb;
+  --station-hull-dark: #5c6283;
+  --station-rib: rgba(20, 22, 44, 0.35);
+  --station-truss: #9ba0bb;
+  --station-truss-line: #5f6585;
+  --station-solar-1: #15235c;
+  --station-solar-2: #2c42a0;
+  --station-solar-cell: rgba(120, 150, 255, 0.4);
+  --station-solar-frame: #a9afc8;
+  --station-sheen: rgba(255, 255, 255, 0.1);
+  --station-radiator: #e6e9f4;
+  --station-radiator-line: #9aa0bb;
+  --station-gold: #e2ab40;
+  --station-gold-shade: #a8742a;
+  --station-patch: #262a66;
+  --station-glass: #2a3266;
+  --station-window: #ffd47c;
+  --station-window-glow: #ffc75a;
+  --station-green: #4dffa0;
+  --station-red: #ff4d66;
+  --station-plant: #4fcf7a;
+  --station-plant-light: #a8eab4;
+  --station-crew: #2a2340;
+  --station-suit: #f1f3fa;
+  --station-visor: #e9a640;
+  --station-tether: rgba(220, 225, 245, 0.7);
+  --station-drone: #6a72b8;
+  --station-thrust: #8ae0ff;
+  --station-trail: #ffffff;
+
+  --lang-python: #5b9bd5;
+  --lang-python-ink: #06131f;
+  --lang-javascript: #f0d31b;
+  --lang-javascript-ink: #2b2700;
+  --lang-java: #f08a2e;
+  --lang-java-ink: #1f0e00;
+  --lang-rust: #e2643a;
+  --lang-rust-ink: #1f0700;
+  --lang-go: #29bde6;
+  --lang-go-ink: #001a22;
+}
+
 /* Daily recitation: the cards on the Heart page and the full-screen reader.
    The reader's sky brightens with --dawn (0 to 1) as the set goes on: rose
    before sunrise to warm day in light, deep night to violet first light in

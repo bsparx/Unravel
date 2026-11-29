@@ -447,6 +447,8 @@ model User {
   customRecitations   CustomRecitation[]
   desktopApiTokens    DesktopApiToken[]
   desktopAuthCodes    DesktopAuthCode[]
+  devLogs             DevLog[]
+  devTopicChecks      DevTopicCheck[]
 }
 
 // ---------------------------------------------------------------- lists
@@ -1957,4 +1959,45 @@ model DesktopAuthCode {
   createdAt     DateTime @default(now())
 
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------- skills
+
+/// One day's note on the Development skill (/skills): what you learned or
+/// built, in which language, and, if it belongs to one, under which module of
+/// that language's roadmap. A day with a note is a day the station keeps.
+///
+/// `language` and `moduleId` are keys into the roadmaps in
+/// lib/dev-roadmaps.ts, checked there rather than by an enum, so a new
+/// language or module is a code change with no migration.
+model DevLog {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// The user's own calendar day, stored at UTC midnight.
+  date     DateTime @db.Date
+  language String
+  moduleId String?
+  body     String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, date])
+  @@index([userId, language])
+}
+
+/// A roadmap topic crossed off. Its own row, apart from any note: a topic can
+/// be crossed off without writing a word, and unticking it deletes the row.
+/// `topicId` is "language.module.topic" from lib/dev-roadmaps.ts.
+model DevTopicCheck {
+  id      String @id @default(cuid())
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId String
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, topicId])
 }

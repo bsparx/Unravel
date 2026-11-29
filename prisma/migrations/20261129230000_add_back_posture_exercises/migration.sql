@@ -1,0 +1,451 @@
+-- Add 20 back-pain relief, spine mobility and posture exercises (13 yoga/mat, 7 dumbbell)
+-- with verified YouTube demonstration URLs, body parts, prescriptions and step-by-step instructions.
+INSERT INTO "Exercise" (
+  "id",
+  "name",
+  "equipment",
+  "goal",
+  "type",
+  "difficulty",
+  "bodyParts",
+  "instructions",
+  "prescription",
+  "videoUrl",
+  "sortOrder",
+  "active",
+  "createdAt",
+  "updatedAt"
+)
+VALUES
+  (
+    'cmi0backposture0000000001',
+    'Knee-to-Chest Stretch',
+    'YOGA'::"ExerciseEquipment",
+    'LOWER_BACK_RELIEF'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['LOWER_BACK', 'SPINE', 'GLUTES']::"BodyPart"[],
+    ARRAY[
+      'Lie on your back with both knees bent and feet flat on the floor — keep the opposite leg bent if your lower back feels tender.',
+      'Draw one knee gently toward your chest, clasping your hands around the shin or behind the thigh.',
+      'Let the lower back soften into the mat and keep the head, neck and shoulders relaxed on the floor.',
+      'Hold and breathe slowly into the lower back, then lower with control and switch sides.'
+    ],
+    'Hold 30s per side · 2 rounds',
+    'https://www.youtube.com/watch?v=1UVIT5G1R2k',
+    63,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000002',
+    'Sphinx Pose',
+    'YOGA'::"ExerciseEquipment",
+    'LOWER_BACK_RELIEF'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['LOWER_BACK', 'SPINE', 'CHEST']::"BodyPart"[],
+    ARRAY[
+      'Lie on your belly with legs extended hip-width apart and prop yourself up on your forearms, elbows directly under your shoulders.',
+      'Press the tops of your feet and pubic bone gently into the mat, keeping your glutes soft rather than clenched.',
+      'Draw the shoulder blades down and pull your chest subtly forward between the arms — a mild, sustained extension that reverses hours of slumped sitting.',
+      'Keep the back of the neck long, gaze slightly ahead, and breathe steadily; lower back down if any pinching appears.'
+    ],
+    'Hold 45–60s · 2 rounds',
+    'https://www.youtube.com/watch?v=h8UyGkeqkoU',
+    64,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000003',
+    'Prone Press-Up (McKenzie Extension)',
+    'YOGA'::"ExerciseEquipment",
+    'LOWER_BACK_RELIEF'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['LOWER_BACK', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Lie face down with palms flat under your shoulders, as if at the bottom of a push-up.',
+      'Keep the hips, glutes and lower back completely relaxed — let your arms do all the pressing.',
+      'Press your upper body up while keeping your pelvis resting on the mat, stopping wherever the stretch feels comfortable.',
+      'Pause for a breath at the top, lower slowly all the way down, and repeat. Start on your elbows if full arms feel too intense.'
+    ],
+    '10 slow reps · pause 2s at top',
+    'https://www.youtube.com/watch?v=UqSP7ZrHxRE',
+    65,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000004',
+    'Supine Windshield Wipers',
+    'YOGA'::"ExerciseEquipment",
+    'LOWER_BACK_RELIEF'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['LOWER_BACK', 'SPINE', 'HIP_FLEXORS']::"BodyPart"[],
+    ARRAY[
+      'Lie on your back with knees bent, feet planted wider than hip-width, and arms relaxed out to the sides.',
+      'Slowly let both knees drop together to one side until you feel a gentle release across the lower back and outer hip.',
+      'Keep both shoulder blades heavy on the mat — let gravity guide the knees rather than forcing them to the floor.',
+      'Pause for a breath, glide smoothly back through center, and lower to the opposite side.'
+    ],
+    '10–12 slow reps per side',
+    'https://www.youtube.com/watch?v=THsK3NCv3l4',
+    66,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000005',
+    'Open Book Stretch',
+    'YOGA'::"ExerciseEquipment",
+    'POSTURE_AWARENESS'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['SPINE', 'UPPER_BACK', 'CHEST']::"BodyPart"[],
+    ARRAY[
+      'Lie on your side with knees bent to 90° and stacked together, arms extended straight out in front with palms touching.',
+      'Keep your knees pinned together (rest the top knee on a pillow or block if needed) so the lower back stays quiet.',
+      'Sweep the top arm up and across to open your chest toward the ceiling like a book, letting your eyes follow your hand.',
+      'Pause for a slow breath into the ribs where you feel the mid-back and chest open, then close slowly and repeat.'
+    ],
+    '8–10 slow reps per side',
+    'https://www.youtube.com/watch?v=XwYRaloCdr8',
+    67,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000006',
+    'Seated Spinal Twist',
+    'YOGA'::"ExerciseEquipment",
+    'LOWER_BACK_RELIEF'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['SPINE', 'LOWER_BACK', 'UPPER_BACK']::"BodyPart"[],
+    ARRAY[
+      'Sit tall with legs extended (or on a folded blanket if the lower back tends to round). Bend one knee and step that foot over the opposite thigh.',
+      'Plant the same-side hand behind your hip like a kickstand so the spine stays tall rather than leaning back.',
+      'Inhale to lengthen up through the crown of the head; exhale and rotate gently from the mid-back toward the bent knee, hugging the knee with the opposite arm.',
+      'Keep both sitting bones grounded and the neck relaxed — twist from the ribcage, not by craning the chin. Hold and switch sides.'
+    ],
+    'Hold 30–45s per side',
+    'https://www.youtube.com/watch?v=z9-FIjUozb0',
+    68,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000007',
+    'Doorway Chest Stretch',
+    'YOGA'::"ExerciseEquipment",
+    'CHEST_MOBILITY'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['CHEST', 'SHOULDERS', 'UPPER_BACK']::"BodyPart"[],
+    ARRAY[
+      'Stand in an open doorway with elbows bent at 90° and forearms resting flat against either side of the frame at shoulder height.',
+      'Step one foot gently forward into a staggered stance and shift your weight through the doorway until you feel a broad stretch across the chest.',
+      'Keep the ribs stacked over the hips and the shoulder blades down — don''t arch the lower back or shrug into the ears.',
+      'Breathe slowly and stay comfortable; if the front of the shoulder pinches, lower your elbows a few inches.'
+    ],
+    'Hold 30–45s · 2 rounds',
+    'https://www.youtube.com/watch?v=M850sCj9LHQ',
+    69,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000008',
+    'Reclined Hamstring Stretch',
+    'YOGA'::"ExerciseEquipment",
+    'HAMSTRING_LENGTH'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['HAMSTRINGS', 'LOWER_BACK']::"BodyPart"[],
+    ARRAY[
+      'Lie on your back with one knee bent and foot flat on the floor to keep the lower back supported and neutral.',
+      'Lift the other leg toward the ceiling, looping a towel or strap around the foot — or clasping your hands behind the thigh.',
+      'Gently straighten the lifted knee until you feel a steady stretch down the back of the thigh, keeping a soft micro-bend if it pulls behind the knee.',
+      'Keep the tailbone and shoulders heavy on the mat — all the hamstring length of a forward fold with zero load on a sore back.'
+    ],
+    'Hold 45–60s per side',
+    'https://www.youtube.com/watch?v=Il1L75v6gq0',
+    70,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000009',
+    'Dead Bug',
+    'YOGA'::"ExerciseEquipment",
+    'CORE_STABILITY'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['CORE', 'LOWER_BACK', 'HIP_FLEXORS']::"BodyPart"[],
+    ARRAY[
+      'Lie on your back with arms reaching straight up over your shoulders and knees bent at 90° directly over your hips.',
+      'Gently press your lower back toward the mat and draw the ribs down — holding that steady spine is the entire exercise.',
+      'Exhale and slowly extend the right leg and left arm toward the floor, stopping the moment your lower back tries to arch.',
+      'Return to tabletop with control and switch sides. If full extension feels too much, tap one heel down at a time.'
+    ],
+    '3 × 8–10 per side',
+    'https://www.youtube.com/watch?v=xtTIb6dC-vI',
+    71,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000010',
+    'McGill Curl-Up',
+    'YOGA'::"ExerciseEquipment",
+    'CORE_STABILITY'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['CORE', 'LOWER_BACK', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Lie on your back with one knee bent (foot flat) and the other leg straight. Slide both hands palms-down beneath the natural curve of your lower back.',
+      'Keep that neutral arch intact — unlike a crunch, never flatten or curl the lower spine into the mat.',
+      'Brace your abs gently, tuck the chin slightly, and lift your head and shoulder blades just an inch or two as one solid block.',
+      'Hold while breathing normally for 8 to 10 seconds, then lower smoothly. Switch which knee is bent halfway through.'
+    ],
+    '6–8 reps · hold 8–10s',
+    'https://www.youtube.com/watch?v=EACLH-6uWUM',
+    72,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000011',
+    'Clamshells',
+    'YOGA'::"ExerciseEquipment",
+    'GLUTE_STRENGTH'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['GLUTES', 'LOWER_BACK']::"BodyPart"[],
+    ARRAY[
+      'Lie on your side with knees bent to about 45°, hips and feet stacked, heels roughly in line with your spine.',
+      'Keep your pelvis completely still — imagine your back against a wall so the top hip never rolls backward.',
+      'Keeping your feet touching, lift the top knee slowly by squeezing the side of the upper glute.',
+      'Pause a beat at the top, lower over two slow counts, and finish the set before switching sides. Strong side glutes take lateral strain off the lower back.'
+    ],
+    '3 × 12–15 per side',
+    'https://www.youtube.com/watch?v=t0ASA5CxgKI',
+    73,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000012',
+    'Shoulder Blade Squeezes',
+    'YOGA'::"ExerciseEquipment",
+    'POSTURE_AWARENESS'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['UPPER_BACK', 'SHOULDERS', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Sit or stand tall with ribs stacked over hips and arms relaxed by your sides or elbows bent at 90°.',
+      'Draw your shoulder blades gently back and slightly down — as if holding a pencil between them and tucking them into your back pockets.',
+      'Keep the neck long and the upper shoulders soft; don''t shrug toward your ears or flare your lower ribs.',
+      'Hold the squeeze for 5 seconds while breathing normally, then release completely. An easy reset you can do right at your desk.'
+    ],
+    '2 × 12 · hold 5s',
+    'https://www.youtube.com/watch?v=ouRhQE2iOI8',
+    74,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000013',
+    'Alternating Superman',
+    'YOGA'::"ExerciseEquipment",
+    'LOWER_BACK_RELIEF'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['LOWER_BACK', 'UPPER_BACK', 'GLUTES', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Lie face down with arms extended overhead, legs straight, and gaze down at the mat so the neck stays neutral.',
+      'Brace your belly gently and squeeze the glutes before lifting — this keeps the work spread across the back rather than jammed into one spot.',
+      'Simultaneously lift your right arm and left leg a few inches off the floor, reaching long through fingers and toes rather than cranking high.',
+      'Pause for two counts, lower with control, and alternate sides. Gentler on a sensitive lower back than lifting all four limbs together.'
+    ],
+    '2 × 10 per side · 2–3s hold',
+    'https://www.youtube.com/watch?v=mNptPKV1xIM',
+    75,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000014',
+    'Chest-Supported Dumbbell Row',
+    'DUMBBELL'::"ExerciseEquipment",
+    'UPPER_BACK_STRENGTH'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['UPPER_BACK', 'SHOULDERS', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Lie chest-down on a low incline bench (30–45°) with feet planted firmly and light dumbbells hanging straight beneath your shoulders.',
+      'Let the bench support your torso completely — this takes every bit of shear off a sore lower back while letting the upper back do honest work.',
+      'Pull the elbows back and slightly out, squeezing the shoulder blades together without shrugging toward the ears.',
+      'Pause a beat at the top, then lower slowly until the shoulder blades glide gently apart.'
+    ],
+    '3 × 10–12',
+    'https://www.youtube.com/watch?v=AVmF1X1ggWA',
+    76,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000015',
+    'Seated Dumbbell Reverse Fly',
+    'DUMBBELL'::"ExerciseEquipment",
+    'UPPER_BACK_STRENGTH'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['UPPER_BACK', 'SHOULDERS', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Sit near the edge of a chair or bench with feet planted, holding very light dumbbells under your thighs, palms facing each other.',
+      'Hinge forward from the hips with a flat back until your chest rests close to your thighs — sitting removes lower-back fatigue and stops momentum.',
+      'With a soft bend in the elbows, raise both arms out to the sides until level with your shoulders, squeezing between the blades.',
+      'Lower slowly over two counts with the chin tucked and neck relaxed.'
+    ],
+    '3 × 12–15',
+    'https://www.youtube.com/watch?v=BNo8WsXL9uo',
+    77,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000016',
+    'Prone W Raise',
+    'DUMBBELL'::"ExerciseEquipment",
+    'UPPER_BACK_STRENGTH'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['UPPER_BACK', 'SHOULDERS', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Lie face down with forehead resting on a folded towel, elbows bent at 90° and angled down so your arms form a W, holding very light dumbbells (or none).',
+      'Tuck the shoulder blades down and together, then lift the forearms and hands a few inches off the floor, thumbs pointing up.',
+      'Keep the chest resting on the mat and the neck quiet — avoid arching the lower back to gain height.',
+      'Hold a full beat at the top, lower slowly, and repeat. Targets the mid-traps and external rotators that un-round desk shoulders.'
+    ],
+    '3 × 10',
+    'https://www.youtube.com/watch?v=tl9GV1DjwYs',
+    78,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000017',
+    'Side-Lying Dumbbell External Rotation',
+    'DUMBBELL'::"ExerciseEquipment",
+    'POSTURE_AWARENESS'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['SHOULDERS', 'UPPER_BACK']::"BodyPart"[],
+    ARRAY[
+      'Lie on one side with head supported and a very light dumbbell in the top hand, elbow bent to 90° and pinned gently against your ribs (a folded towel between elbow and ribs helps).',
+      'Keeping the elbow anchored like a hinge, slowly rotate your forearm upward toward the ceiling.',
+      'Stop before your torso rolls backward or your shoulder shrugs — pure rotation at the shoulder joint.',
+      'Lower slowly over three counts. Strengthens the rear rotator cuff muscles that pull internally rotated desk shoulders back.'
+    ],
+    '3 × 12 per side',
+    'https://www.youtube.com/watch?v=af3Qy82vjRg',
+    79,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000018',
+    'Dumbbell Suitcase Carry',
+    'DUMBBELL'::"ExerciseEquipment",
+    'CORE_STABILITY'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['CORE', 'LOWER_BACK', 'SPINE', 'SHOULDERS']::"BodyPart"[],
+    ARRAY[
+      'Hold one light-to-moderate dumbbell in one hand at your side like a suitcase, the other arm hanging freely.',
+      'Stand tall with ribs down, shoulders level and chin tucked — resist the weight''s pull to lean sideways or hike the opposite hip.',
+      'Walk slowly and deliberately in a straight line while breathing steadily, letting the opposite core and lower-back stabilizers keep your spine upright.',
+      'Set the weight down with a hip hinge and switch hands for an equal walk.'
+    ],
+    '3 × 30s per side',
+    'https://www.youtube.com/watch?v=4y8EFpPn1rk',
+    80,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000019',
+    'Dumbbell Halo',
+    'DUMBBELL'::"ExerciseEquipment",
+    'POSTURE_AWARENESS'::"ExerciseGoal",
+    'MOBILITY'::"ExerciseType",
+    'EASY'::"ExerciseDifficulty",
+    ARRAY['SHOULDERS', 'UPPER_BACK', 'SPINE', 'CORE']::"BodyPart"[],
+    ARRAY[
+      'Stand tall or kneel holding one light dumbbell horizontally by its ends right in front of your chest.',
+      'Brace your core and keep your ribs down so your lower back stays still throughout.',
+      'Slowly circle the dumbbell around one ear, behind the back of your head (bending the elbows deeply to open the chest and upper back), and around the other side back to center.',
+      'Move smoothly with zero torso sway, then reverse direction for the same number of reps.'
+    ],
+    '2 × 6–8 each direction',
+    'https://www.youtube.com/watch?v=IYBYxHkIxl0',
+    81,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  ),
+  (
+    'cmi0backposture0000000020',
+    'Dumbbell Good Morning',
+    'DUMBBELL'::"ExerciseEquipment",
+    'LOWER_BACK_RELIEF'::"ExerciseGoal",
+    'STRENGTH'::"ExerciseType",
+    'MODERATE'::"ExerciseDifficulty",
+    ARRAY['LOWER_BACK', 'HAMSTRINGS', 'GLUTES', 'SPINE']::"BodyPart"[],
+    ARRAY[
+      'Stand with feet shoulder-width and soft knees, holding one light dumbbell vertically against your chest (or two light weights resting at your shoulders).',
+      'Brace the core and keep the spine completely flat as you push your hips straight back, hinging forward from the hips rather than squatting.',
+      'Lower your torso only until you feel a clear hamstring stretch with the back still flat — stop immediately before the lower back rounds.',
+      'Drive through the heels and squeeze the glutes to stand tall. Builds durable back-extensor and hip-hinge strength for daily bending.'
+    ],
+    '3 × 10–12',
+    'https://www.youtube.com/watch?v=7mrKMteISXs',
+    82,
+    true,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+  )
+ON CONFLICT ("name") DO UPDATE SET
+  "equipment" = EXCLUDED."equipment",
+  "goal" = EXCLUDED."goal",
+  "type" = EXCLUDED."type",
+  "difficulty" = EXCLUDED."difficulty",
+  "bodyParts" = EXCLUDED."bodyParts",
+  "instructions" = EXCLUDED."instructions",
+  "prescription" = EXCLUDED."prescription",
+  "videoUrl" = EXCLUDED."videoUrl",
+  "sortOrder" = EXCLUDED."sortOrder",
+  "active" = EXCLUDED."active",
+  "updatedAt" = CURRENT_TIMESTAMP;

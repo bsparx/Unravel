@@ -167,6 +167,16 @@ export const GLOSSARY = {
     what: "Every reading's note and quote, laid out in page order so they read like the book does. Switch to by-date to see them as a diary instead. Copy them as Markdown to keep them anywhere.",
     why: "Notes in page order turn into a summary almost on their own: read them through and the shape of the book is there.",
   },
+  skills: {
+    title: "Skills",
+    what: "The skills you're cultivating, one tab each. Development is the first: a little coding, or something new learned, every day. More skills can join it later.",
+    why: "A skill grows from small, regular practice far more than from the odd long weekend. Each one keeps a scene, so showing up is something you can see.",
+  },
+  development: {
+    title: "Development",
+    what: "Each day, pick a language and write down one thing you learned or built in it, filed under a module of its roadmap if it belongs to one. Every language has a roadmap from the first variable to entry-level job skills; cross topics off as you cover them, with or without a note.",
+    why: "Writing it down is what makes it stick, and the notes become your own reference. The station gets a new part every day you learn something.",
+  },
 } as const satisfies Record<string, { title: string; what: string; why: string }>;
 
 export type GlossaryTerm = keyof typeof GLOSSARY;

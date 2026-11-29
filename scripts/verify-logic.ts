@@ -90,6 +90,7 @@ import { LibraryScene } from "@/components/scenes/library-scene";
 import { OasisScene } from "@/components/scenes/oasis-scene";
 import { OrchardScene } from "@/components/scenes/orchard-scene";
 import { RiverScene } from "@/components/scenes/river-scene";
+import { StationScene } from "@/components/scenes/station-scene";
 import type { SceneProps } from "@/components/scenes/scene-frame";
 import { SummitScene } from "@/components/scenes/summit-scene";
 import { TownScene } from "@/components/scenes/town-scene";
@@ -385,7 +386,22 @@ import {
   practiceTemplateSchema,
   settingsSchema,
   wishSchema,
+  devLogSchema,
+  devTopicsSchema,
 } from "@/lib/validation";
+import {
+  DEV_LANGUAGES,
+  DEV_LANGUAGE_KEYS,
+  findModule,
+  isDevLanguage,
+  languageOfTopic,
+  languageProgress,
+  modulesOf,
+  nextModule,
+  slugify,
+  topicIdsOf,
+} from "@/lib/dev-roadmaps";
+import { SKILL_TABS } from "@/lib/skill-tabs";
 import {
   DUA_TEMPLATES,
   GRATITUDE_TEMPLATES,
@@ -2161,7 +2177,7 @@ check("there is no story in a handful of breaks that behaved", () => {
 
 // ---------------------------------------------------------------- routines
 
-/** The 63 seeded exercises, in the shape the generator consumes. */
+/** The 83 seeded exercises, in the shape the generator consumes. */
 const EXERCISES: PoolExercise[] = [
   { id: "bridge", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["GLUTES", "HAMSTRINGS", "LOWER_BACK"] },
   { id: "low-lunge", equipment: "YOGA", goal: "HIP_FLEXOR_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["HIP_FLEXORS", "QUADS", "GLUTES"] },
@@ -2226,6 +2242,26 @@ const EXERCISES: PoolExercise[] = [
   { id: "wall-pushup", equipment: "YOGA", goal: "PUSH_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["CHEST", "SHOULDERS", "ARMS", "CORE"] },
   { id: "gentle-flow", equipment: "YOGA", goal: "CARDIO", type: "FLOW", difficulty: "EASY", bodyParts: ["FULL_BODY", "SPINE", "SHOULDERS"] },
   { id: "db-chest-opener", equipment: "DUMBBELL", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CHEST", "SHOULDERS"] },
+  { id: "knee-to-chest", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["LOWER_BACK", "SPINE", "GLUTES"] },
+  { id: "sphinx", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["LOWER_BACK", "SPINE", "CHEST"] },
+  { id: "prone-press-up", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["LOWER_BACK", "SPINE"] },
+  { id: "windshield-wipers", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["LOWER_BACK", "SPINE", "HIP_FLEXORS"] },
+  { id: "open-book", equipment: "YOGA", goal: "POSTURE_AWARENESS", type: "MOBILITY", difficulty: "EASY", bodyParts: ["SPINE", "UPPER_BACK", "CHEST"] },
+  { id: "seated-spinal-twist", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "MOBILITY", difficulty: "EASY", bodyParts: ["SPINE", "LOWER_BACK", "UPPER_BACK"] },
+  { id: "doorway-chest", equipment: "YOGA", goal: "CHEST_MOBILITY", type: "MOBILITY", difficulty: "EASY", bodyParts: ["CHEST", "SHOULDERS", "UPPER_BACK"] },
+  { id: "reclined-hamstring", equipment: "YOGA", goal: "HAMSTRING_LENGTH", type: "MOBILITY", difficulty: "EASY", bodyParts: ["HAMSTRINGS", "LOWER_BACK"] },
+  { id: "dead-bug", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "EASY", bodyParts: ["CORE", "LOWER_BACK", "HIP_FLEXORS"] },
+  { id: "mcgill-curl-up", equipment: "YOGA", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "EASY", bodyParts: ["CORE", "LOWER_BACK", "SPINE"] },
+  { id: "clamshells", equipment: "YOGA", goal: "GLUTE_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["GLUTES", "LOWER_BACK"] },
+  { id: "scapular-squeezes", equipment: "YOGA", goal: "POSTURE_AWARENESS", type: "STRENGTH", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS", "SPINE"] },
+  { id: "alt-superman", equipment: "YOGA", goal: "LOWER_BACK_RELIEF", type: "STRENGTH", difficulty: "EASY", bodyParts: ["LOWER_BACK", "UPPER_BACK", "GLUTES", "SPINE"] },
+  { id: "db-chest-row", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS", "SPINE"] },
+  { id: "db-seated-reverse-fly", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS", "SPINE"] },
+  { id: "db-prone-w", equipment: "DUMBBELL", goal: "UPPER_BACK_STRENGTH", type: "STRENGTH", difficulty: "EASY", bodyParts: ["UPPER_BACK", "SHOULDERS", "SPINE"] },
+  { id: "db-ext-rotation", equipment: "DUMBBELL", goal: "POSTURE_AWARENESS", type: "STRENGTH", difficulty: "EASY", bodyParts: ["SHOULDERS", "UPPER_BACK"] },
+  { id: "db-suitcase-carry", equipment: "DUMBBELL", goal: "CORE_STABILITY", type: "STRENGTH", difficulty: "EASY", bodyParts: ["CORE", "LOWER_BACK", "SPINE", "SHOULDERS"] },
+  { id: "db-halo", equipment: "DUMBBELL", goal: "POSTURE_AWARENESS", type: "MOBILITY", difficulty: "EASY", bodyParts: ["SHOULDERS", "UPPER_BACK", "SPINE", "CORE"] },
+  { id: "db-good-morning", equipment: "DUMBBELL", goal: "LOWER_BACK_RELIEF", type: "STRENGTH", difficulty: "MODERATE", bodyParts: ["LOWER_BACK", "HAMSTRINGS", "GLUTES", "SPINE"] },
 ];
 
 const generated = (
@@ -4200,6 +4236,7 @@ check("every stage of every scene is drawn, and only once it's due", () => {
     disputations: RiverScene,
     exercises: GroveScene,
     fasting: OrchardScene,
+    development: StationScene,
   };
   for (const tab of SCENE_KEYS) {
     const scene = SCENES[tab];
@@ -4475,8 +4512,8 @@ check("gratitude and du'a moved to Heart; Mind keeps the other five", () => {
   assert.equal(MIND_TABS.length, 5);
   assert.deepEqual(enabledHeartTabs({ prayer: false, gratitude: false, dua: true, recitation: true }), ["dua", "recitation"]);
   assert.deepEqual(enabledHeartTabs({ prayer: true, gratitude: false, dua: false, recitation: false }), ["prayer"]);
-  // Every practice has its scene — Heart (4), Mind (5), and Body (2).
-  assert.equal(new Set(SCENE_KEYS).size, 11);
+  // Every practice has its scene — Heart (4), Mind (5), Body (2) and Skills (1).
+  assert.equal(new Set(SCENE_KEYS).size, 12);
   assert.equal(SCENES.recitation.stages[0].id, "spring");
   assert.equal(sceneCaption(SCENES.recitation, tend(days(kept(61)))).title, "The oasis is in full light.");
   assert.equal(sceneCaption(SCENES.recitation, tend(days("..............."))).line, "Recite today's set to bring a spring welling up.");
@@ -5711,6 +5748,97 @@ check("desktop API zod schemas validate exchange, settings, start, and timer act
   assert.ok(desktopToggleTaskSchema.safeParse({ done: true }).success);
   assert.ok(desktopToggleTaskSchema.safeParse({ done: true, note: "Felt focused", minutes: 20 }).success);
   assert.equal(desktopToggleTaskSchema.safeParse({ done: "yes" }).success, false);
+});
+
+console.log("\nskills — development roadmaps and notes");
+
+check("Skills starts with Development, and it keeps a station", () => {
+  assert.deepEqual([...SKILL_TABS], ["development"]);
+  assert.ok(SCENE_KEYS.includes("development"));
+  const station = SCENES.development;
+  assert.equal(station.noun, "station");
+  assert.equal(sceneCaption(station, tend(days("..............x"))).line, "Today brought the core module.");
+  assert.equal(sceneCaption(station, tend(days("..............."))).line, "Learn something today to bring the core module.");
+  assert.equal(sceneCaption(station, tend(days(kept(61)))).title, "The station is complete, and the sun is coming up over the Earth.");
+  assert.equal(station.stages.at(-1)?.id, "sunrise", "the sun comes up last");
+});
+
+check("five roadmaps, each climbing the same four tiers", () => {
+  assert.deepEqual([...DEV_LANGUAGE_KEYS], ["python", "javascript", "java", "rust", "go"]);
+  for (const key of DEV_LANGUAGE_KEYS) {
+    const lang = DEV_LANGUAGES[key];
+    assert.equal(lang.key, key);
+    assert.deepEqual(
+      lang.tiers.map((tier) => tier.title),
+      ["Foundations", "Core language", "Going deeper", "Job-ready"],
+      `${key}: four tiers in order`,
+    );
+    const modules = modulesOf(key);
+    assert.ok(modules.length >= 18, `${key}: a real roadmap, not a sketch`);
+    assert.equal(new Set(modules.map((m) => m.id)).size, modules.length, `${key}: module ids are unique`);
+    const ids = topicIdsOf(key);
+    assert.equal(new Set(ids).size, ids.length, `${key}: topic ids are unique`);
+    assert.ok(ids.length >= 100, `${key}: enough topics to reach an entry-level job`);
+    for (const mod of modules) {
+      assert.ok(mod.topics.length >= 3, `${key}.${mod.id}: at least three topics`);
+      for (const topic of mod.topics) {
+        assert.ok(topic.id.startsWith(`${key}.${mod.id}.`), `${topic.id} is namespaced`);
+        assert.ok(topic.id.length <= 160, `${topic.id} fits the schema`);
+      }
+    }
+    // The fundamentals every language covers.
+    for (const core of ["basics", "control", "errors", "testing", "dsa", "projects"]) {
+      assert.ok(findModule(key, core), `${key} has ${core}`);
+    }
+  }
+  // The deeper stacks job posts ask for.
+  assert.ok(findModule("python", "fastapi"));
+  assert.ok(findModule("javascript", "express"));
+  assert.ok(findModule("java", "spring"));
+  assert.ok(findModule("rust", "web"));
+  assert.ok(findModule("go", "concurrency"));
+  assert.ok(topicIdsOf("python").includes("python.errors.try-except"));
+  assert.ok(topicIdsOf("python").includes("python.errors.else-and-finally"));
+});
+
+check("topic ids are slugs, and map back to their language", () => {
+  assert.equal(slugify("try / except"), "try-except");
+  assert.equal(slugify('if __name__ == "__main__"'), "if-name-main");
+  assert.equal(slugify("  Box<T>  "), "box-t");
+  assert.equal(languageOfTopic("python.errors.try-except"), "python");
+  assert.equal(languageOfTopic("python.errors.not-a-topic"), null, "a made-up topic isn't on the roadmap");
+  assert.equal(languageOfTopic("cobol.basics.variables"), null);
+  assert.ok(isDevLanguage("go"));
+  assert.ok(!isDevLanguage("cobol"));
+});
+
+check("progress counts crossed-off topics, and next is the first module still open", () => {
+  const none = new Set<string>();
+  const python = languageProgress("python", none);
+  assert.equal(python.done, 0);
+  assert.equal(python.ratio, 0);
+  assert.equal(nextModule("python", none)?.id, "setup");
+  const setup = findModule("python", "setup")!;
+  const afterSetup = new Set(setup.topics.map((topic) => topic.id));
+  assert.equal(nextModule("python", afterSetup)?.id, "basics", "a finished module hands on to the next");
+  assert.equal(languageProgress("python", afterSetup).done, setup.topics.length);
+  const all = new Set(topicIdsOf("go"));
+  assert.equal(languageProgress("go", all).ratio, 1);
+  assert.equal(nextModule("go", all), null, "every topic crossed off");
+  // Ticks from another language don't count.
+  assert.equal(languageProgress("rust", all).done, 0);
+});
+
+check("a note needs a language and a line; topics are bounded", () => {
+  const base = { language: "python", date: "2026-11-29", body: "try/except/finally: finally always runs." };
+  assert.ok(devLogSchema.safeParse(base).success);
+  assert.ok(devLogSchema.safeParse({ ...base, moduleId: "errors", topics: ["python.errors.try-except"], syncTopics: "true" }).success);
+  assert.equal(devLogSchema.safeParse({ ...base, moduleId: "" }).data?.moduleId, undefined, "no module is fine");
+  assert.equal(devLogSchema.safeParse({ ...base, body: "   " }).success, false, "a blank note isn't a note");
+  assert.equal(devLogSchema.safeParse({ ...base, language: "cobol" }).success, false);
+  assert.equal(devLogSchema.safeParse({ ...base, date: "yesterday" }).success, false);
+  assert.ok(devTopicsSchema.safeParse({ language: "go", topics: ["go.basics.constants-and-iota"], checked: "true" }).success);
+  assert.equal(devTopicsSchema.safeParse({ language: "go", topics: [], checked: "true" }).success, false);
 });
 
 console.log(`\n${passed} checks passed.\n`);

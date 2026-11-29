@@ -63,6 +63,7 @@ import {
   READING_QUOTE_MAX,
   isBookCover,
 } from "@/lib/reading";
+import { DEV_LANGUAGE_KEYS, DEV_NOTE_MAX } from "@/lib/dev-roadmaps";
 
 export const cuid = z.string().min(1).max(64);
 
@@ -1402,3 +1403,35 @@ export const swapRoutineExerciseSchema = routineSlotSchema.extend({
 });
 
 export const routineIdSchema = z.object({ routineId: cuid });
+
+// ---------------------------------------------------------------- skills
+
+const devLanguage = z.enum(DEV_LANGUAGE_KEYS, { message: "Pick a language." });
+/** A module or topic id: checked against the roadmap in the action. */
+const devId = z.string().trim().min(1).max(160);
+
+/**
+ * One Development note. `topics` (with `syncTopics`) is the module's checklist
+ * as the dialog left it: the action makes that module's ticks match.
+ */
+export const devLogSchema = z.object({
+  id: emptyToUndefined(cuid),
+  language: devLanguage,
+  moduleId: emptyToUndefined(devId),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a day."),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write a line about what you learned.")
+    .max(DEV_NOTE_MAX, `Keep one note under ${DEV_NOTE_MAX.toLocaleString("en-GB")} characters.`),
+  topics: z.array(devId).max(60).optional(),
+  syncTopics: z.enum(["true", "false"]).optional(),
+});
+
+/** Cross topics off, or put them back. */
+export const devTopicsSchema = z.object({
+  language: devLanguage,
+  topics: z.array(devId).min(1).max(200),
+  checked: z.enum(["true", "false"]),
+});
+

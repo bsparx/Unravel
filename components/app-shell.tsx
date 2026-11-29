@@ -9,6 +9,7 @@ import {
   Brain,
   CalendarClock,
   CalendarDays,
+  GraduationCap,
   HandHeart,
   HeartPulse,
   Inbox,
@@ -53,8 +54,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * The desktop rail's primary group, in the order the day runs. Five is the
- * ceiling for the mobile bar; the desktop rail has room, so Body lives
- * here and Statistics moves to the rail's second group.
+ * ceiling for the mobile bar; the desktop rail has room, so Body and Skills
+ * live here and Statistics moves to the rail's second group.
  */
 const NAV = [
   { href: "/", label: "Today", icon: Sun },
@@ -63,6 +64,7 @@ const NAV = [
   { href: "/mind", label: "Mind", icon: Brain },
   { href: "/heart", label: "Heart", icon: HandHeart },
   { href: "/body", label: "Body", icon: HeartPulse },
+  { href: "/skills", label: "Skills", icon: GraduationCap },
 ] as const;
 
 /**
