@@ -45,6 +45,7 @@ export async function updateSettings(
     "bodyExercisesSceneEnabled",
     "bodyFastingSceneEnabled",
     "endingSummaryEnabled",
+    "frogAtClose",
   ]) {
     values[key] = values[key] === "on" || values[key] === "true";
   }
@@ -118,6 +119,8 @@ export async function updateSettings(
       bodyExercisesSceneEnabled: input.bodyExercisesSceneEnabled,
       bodyFastingSceneEnabled: input.bodyFastingSceneEnabled,
       endingSummaryEnabled: input.endingSummaryEnabled,
+      frogCount: input.frogCount,
+      frogAtClose: input.frogAtClose,
       statsWindowDays: input.statsWindowDays,
       fastKind: input.fastKind,
       fastEatStart: input.fastEatStart,

@@ -19,13 +19,16 @@ const STEP_LABELS: Record<CloseStep, string> = {
 export function CloseStepNav({
   current,
   includeSummary,
+  includeFrogs = true,
   dateLabel,
 }: {
   current: CloseStep;
   includeSummary: boolean;
+  /** Whether tomorrow's frogs are a step (User.frogAtClose). */
+  includeFrogs?: boolean;
   dateLabel?: string;
 }) {
-  const steps = closeSteps(includeSummary);
+  const steps = closeSteps(includeSummary, includeFrogs);
   const currentIndex = steps.indexOf(current);
 
   return (

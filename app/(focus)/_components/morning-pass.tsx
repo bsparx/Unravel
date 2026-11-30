@@ -1,14 +1,16 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { ArrowRight, ListPlus } from "lucide-react";
+import { ArrowRight, ListPlus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { TaskForm } from "@/app/(app)/tasks/_components/task-form";
+import { FrogChooser } from "@/components/frogs/frog-chooser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/info-tip";
 import { formatFullDate, formatMinutes, parseLocalDate } from "@/lib/dates";
+import type { FrogDay } from "@/lib/frogs-data";
 import { idleState } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
@@ -36,15 +38,23 @@ export function MorningPass({
   options,
   dateISO,
   projects,
-  heading = "What's the frog?",
-  hint = "The one you're avoiding. Everything else can wait.",
+  day,
+  count = 1,
 }: {
   options: PassOption[];
   dateISO: string;
   projects: { id: string; name: string }[];
-  heading?: string;
-  hint?: string;
+  /** Today, for the full chooser: habits and practices as well as to-dos. */
+  day: FrogDay;
+  /** How many frogs the day holds (Settings). */
+  count?: number;
 }) {
+  const heading = count === 1 ? "What's the frog?" : "What are today's frogs?";
+  const hint =
+    count === 1
+      ? "The one you're avoiding. Everything else can wait."
+      : "The ones you're avoiding, the ugliest first. Everything else can wait.";
+  const [choosing, setChoosing] = useState(false);
   const [state, formAction, pending] = useActionState(
     selectOneThing,
     idleState,
@@ -103,6 +113,14 @@ export function MorningPass({
         {heading} <InfoTip term="frog" className="ml-1" />
       </h1>
       <p className="text-muted-foreground mt-2 text-body">{hint}</p>
+
+      {/* The whole day to choose from: habits and practices too, by dragging
+          them onto a lily pad. The short list below is the quick way. */}
+      <Button type="button" size="lg" className="mt-6 rounded-full" onClick={() => setChoosing(true)}>
+        <Sparkles className="size-4" aria-hidden />
+        {count === 1 ? "Choose the frog" : "Choose the frogs"}
+      </Button>
+      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} count={count} />
 
       {options.length > 0 && (
         <ul className="mt-8 space-y-1.5">

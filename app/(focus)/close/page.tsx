@@ -1,17 +1,15 @@
-import type { PassOption } from "@/app/(focus)/_components/morning-pass";
 import { getStatsRange } from "@/app/(app)/stats/_lib/queries";
 import { requireUser } from "@/lib/auth";
-import { getRawCaptures } from "@/lib/captures";
 import { parseCloseStep } from "@/lib/close-ritual";
 import {
   addDays,
   formatFullDate,
-  formatMinutes,
   toISODate,
   todayLocal,
 } from "@/lib/dates";
-import { getDayLog } from "@/lib/day-log";
 import { prisma } from "@/lib/db";
+import { clampFrogCount } from "@/lib/frogs";
+import { getFrogDays } from "@/lib/frogs-data";
 import {
   ENDING_SUMMARY_LOOKBACK_DAYS,
   parseMissedNotes,
@@ -19,14 +17,12 @@ import {
 
 import { StepEndingSummary } from "./_components/step-ending-summary";
 import {
+  StepFrogs,
   StepHandoff,
-  StepOneThing,
   StepWorry,
 } from "./_components/steps";
 
 export const metadata = { title: "Close the day" };
-
-const CANDIDATES = 5;
 
 export default async function ClosePage({
   searchParams,
@@ -38,9 +34,12 @@ export default async function ClosePage({
   // a notification can deep-link straight to a step.
   const params = await searchParams;
   const includeSummary = user.endingSummaryEnabled;
+  // Tomorrow's frogs are a step unless they're chosen on the day instead.
+  const includeFrogs = user.frogAtClose;
   const step = parseCloseStep(
     Array.isArray(params.step) ? params.step[0] : params.step,
     includeSummary,
+    includeFrogs,
   );
 
   const today = todayLocal(user.timezone);
@@ -80,6 +79,7 @@ export default async function ClosePage({
           missedNotes: parseMissedNotes(existing?.missedNotes),
         }}
         alreadySaved={Boolean(existing)}
+        includeFrogs={includeFrogs}
       />
     );
   }
@@ -87,8 +87,8 @@ export default async function ClosePage({
   if (step === "one-thing") {
     // When Ending Summary is off, still show unfinished habits on /close so the
     // user can jump back or note why they slipped.
-    const [options, todayRange, existing] = await Promise.all([
-      candidates(user),
+    const [[day], todayRange, existing] = await Promise.all([
+      getFrogDays(user, [tomorrow]),
       includeSummary ? Promise.resolve(null) : getStatsRange(user, today, today),
       includeSummary
         ? Promise.resolve(null)
@@ -99,9 +99,9 @@ export default async function ClosePage({
     ]);
 
     return (
-      <StepOneThing
-        options={options}
-        dateISO={toISODate(tomorrow)}
+      <StepFrogs
+        day={day}
+        count={clampFrogCount(user.frogCount)}
         dateLabel={todayLabel}
         includeSummary={includeSummary}
         todayItems={todayRange?.items}
@@ -123,52 +123,18 @@ export default async function ClosePage({
         initial={existing?.body ?? ""}
         dateLabel={todayLabel}
         includeSummary={includeSummary}
+        includeFrogs={includeFrogs}
       />
     );
   }
 
-  const tomorrowLog = await getDayLog(user, tomorrow);
+  const [tomorrowFrogs] = await getFrogDays(user, [tomorrow]);
   return (
     <StepHandoff
-      oneThing={tomorrowLog?.selectedTask?.title ?? null}
+      frogs={tomorrowFrogs.frogs.map((frog) => frog.title)}
       dateLabel={todayLabel}
       includeSummary={includeSummary}
+      includeFrogs={includeFrogs}
     />
   );
-}
-
-async function candidates(
-  user: Awaited<ReturnType<typeof requireUser>>,
-): Promise<PassOption[]> {
-  const [tasks, captures] = await Promise.all([
-    prisma.task.findMany({
-      where: {
-        userId: user.id,
-        type: "TODO",
-        completedAt: null,
-        archivedAt: null,
-      },
-      orderBy: [{ priority: "asc" }, { dueDate: "asc" }, { sortOrder: "desc" }],
-      take: CANDIDATES,
-      select: { id: true, title: true, estimatedSeconds: true },
-    }),
-    getRawCaptures(user, CANDIDATES),
-  ]);
-
-  return [
-    ...tasks.map<PassOption>((task) => ({
-      kind: "task",
-      id: task.id,
-      label: task.title,
-      detail: task.estimatedSeconds
-        ? formatMinutes(task.estimatedSeconds)
-        : undefined,
-    })),
-    ...captures.map<PassOption>((capture) => ({
-      kind: "capture",
-      id: capture.id,
-      label: capture.body.split("\n")[0].slice(0, 120),
-      detail: "from your behavior log",
-    })),
-  ];
 }

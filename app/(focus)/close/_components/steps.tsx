@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Moon, Sparkles } from "lucide-react";
 
-import type { PassOption } from "@/app/(focus)/_components/morning-pass";
+import { FrogChooser } from "@/components/frogs/frog-chooser";
+import { FrogList } from "@/components/frogs/frog-list";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useExcludedItems } from "@/components/use-stats-selection";
 import type { CloseStep } from "@/lib/close-ritual";
+import { countFrogs } from "@/lib/frogs";
+import type { FrogDay } from "@/lib/frogs-data";
 import { incompleteTodayItems } from "@/lib/ending-summary";
 import {
   filterSelectedIds,
@@ -21,8 +23,8 @@ import { cn } from "@/lib/utils";
 import {
   bailOut,
   handOff,
+  nextFromFrogs,
   saveWorry,
-  setTomorrowOneThing,
 } from "../actions";
 import { CloseStepNav } from "./close-chrome";
 import { OpenHabitsCard } from "./open-habits-card";
@@ -35,6 +37,7 @@ import { OpenHabitsCard } from "./open-habits-card";
 function Shell({
   step,
   includeSummary,
+  includeFrogs,
   dateLabel,
   title,
   subtitle,
@@ -43,6 +46,7 @@ function Shell({
 }: {
   step: CloseStep;
   includeSummary: boolean;
+  includeFrogs: boolean;
   dateLabel: string;
   title: string;
   subtitle?: string;
@@ -55,6 +59,7 @@ function Shell({
         <CloseStepNav
           current={step}
           includeSummary={includeSummary}
+          includeFrogs={includeFrogs}
           dateLabel={dateLabel}
         />
       </div>
@@ -83,17 +88,22 @@ function Shell({
   );
 }
 
-export function StepOneThing({
-  options,
-  dateISO,
+/**
+ * Tomorrow's frogs, chosen tonight while today is still in your head. The
+ * chooser saves them as they're set; "Next" only moves on, so a night you'd
+ * rather not decide costs nothing.
+ */
+export function StepFrogs({
+  day,
+  count,
   dateLabel,
   includeSummary,
   todayItems,
   todayRecord,
   initialMissedNotes = [],
 }: {
-  options: PassOption[];
-  dateISO: string;
+  day: FrogDay;
+  count: number;
   dateLabel: string;
   includeSummary: boolean;
   /** Provided when Ending Summary is off so open habits are still visible on /close. */
@@ -101,7 +111,7 @@ export function StepOneThing({
   todayRecord?: Pick<StatsDayRecord, "items"> | null;
   initialMissedNotes?: readonly MissedHabitNote[];
 }) {
-  const [typed, setTyped] = useState("");
+  const [choosing, setChoosing] = useState(false);
   const { excludedSet } = useExcludedItems();
 
   const openItems = useMemo(() => {
@@ -118,13 +128,20 @@ export function StepOneThing({
     return map;
   }, [initialMissedNotes]);
 
+  const chosen = day.frogs.length;
+
   return (
     <Shell
       step="one-thing"
       includeSummary={includeSummary}
+      includeFrogs
       dateLabel={dateLabel}
-      title="What's tomorrow's one thing?"
-      subtitle="Decide it now, while today is still in your head. Tomorrow morning it'll be waiting and you won't have to choose anything."
+      title={count === 1 ? "What's tomorrow's frog?" : "What are tomorrow's frogs?"}
+      subtitle={
+        count === 1
+          ? "The one thing that matters most, and probably the one you'd rather put off. Decide it now, and tomorrow morning it'll be waiting."
+          : `Up to ${countFrogs(count)}, the ugliest first. Decide them now, and tomorrow morning they'll be waiting.`
+      }
       aboveCard={
         openItems.length > 0 ? (
           <OpenHabitsCard
@@ -136,63 +153,23 @@ export function StepOneThing({
         ) : null
       }
     >
-      {options.length > 0 && (
-        <ul className="mb-5 space-y-2">
-          {options.map((option) => (
-            <li key={`${option.kind}-${option.id}`}>
-              <form action={setTomorrowOneThing}>
-                <input type="hidden" name="date" value={dateISO} />
-                <input
-                  type="hidden"
-                  name={option.kind === "task" ? "taskId" : "captureId"}
-                  value={option.id}
-                />
-                <button
-                  type="submit"
-                  className="group border-border/75 bg-background/40 hover:border-primary/45 hover:bg-accent/40 focus-visible:ring-ring flex w-full items-center justify-between gap-4 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-body font-medium">
-                      {option.label}
-                    </span>
-                    {option.detail && (
-                      <span className="text-muted-foreground text-label">
-                        {option.detail}
-                      </span>
-                    )}
-                  </span>
-                  <ArrowRight
-                    className="text-muted-foreground group-hover:text-primary size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                    aria-hidden
-                  />
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
-      )}
+      <FrogList day={day} count={count} canEat={false} onChoose={() => setChoosing(true)} />
 
-      <form action={setTomorrowOneThing} className="flex gap-2">
-        <input type="hidden" name="date" value={dateISO} />
-        <label htmlFor="tomorrow-title" className="sr-only">
-          Or type tomorrow&apos;s one thing
-        </label>
-        <Input
-          id="tomorrow-title"
-          name="title"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          maxLength={200}
-          autoComplete="off"
-          placeholder={
-            options.length > 0 ? "Or something else…" : "Type it here…"
-          }
-          className="h-11 rounded-xl text-body"
-        />
-        <Button type="submit" className="h-11 rounded-xl px-5">
-          Next
-        </Button>
-      </form>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <form action={nextFromFrogs}>
+          <Button type="submit" size="lg" className="min-h-11 rounded-xl px-5">
+            Next
+            <ArrowRight className="size-4" aria-hidden />
+          </Button>
+        </form>
+        {chosen > 0 && (
+          <Button type="button" variant="ghost" onClick={() => setChoosing(true)}>
+            Change
+          </Button>
+        )}
+      </div>
+
+      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} count={count} />
     </Shell>
   );
 }
@@ -201,15 +178,18 @@ export function StepWorry({
   initial,
   dateLabel,
   includeSummary,
+  includeFrogs,
 }: {
   initial: string;
   dateLabel: string;
   includeSummary: boolean;
+  includeFrogs: boolean;
 }) {
   return (
     <Shell
       step="worry"
       includeSummary={includeSummary}
+      includeFrogs={includeFrogs}
       dateLabel={dateLabel}
       title="What's still on your mind?"
       subtitle="Put it here so you're not carrying it around all night. Nobody reads this, including the app — it's saved and then left alone."
@@ -240,31 +220,40 @@ export function StepWorry({
 }
 
 export function StepHandoff({
-  oneThing,
+  frogs,
   dateLabel,
   includeSummary,
+  includeFrogs,
 }: {
-  oneThing: string | null;
+  /** Tomorrow's frogs, in the order to eat them. */
+  frogs: readonly string[];
   dateLabel: string;
   includeSummary: boolean;
+  includeFrogs: boolean;
 }) {
   return (
     <Shell
       step="handoff"
       includeSummary={includeSummary}
+      includeFrogs={includeFrogs}
       dateLabel={dateLabel}
       title="Done. Go and rest."
     >
       <div className="space-y-6">
-        {oneThing ? (
+        {frogs.length > 0 ? (
           <div className="border-primary/30 bg-accent/35 rounded-2xl border px-4 py-3.5">
             <p className="text-accent-foreground flex items-center gap-1.5 text-micro font-semibold">
               <Sparkles className="size-3.5" aria-hidden />
-              Waiting for you tomorrow
+              {frogs.length === 1 ? "Tomorrow's frog, waiting for you" : "Tomorrow's frogs, waiting for you"}
             </p>
-            <p className="font-display mt-1 text-title text-foreground">
-              {oneThing}
-            </p>
+            <ol className="mt-1 space-y-0.5">
+              {frogs.map((title, index) => (
+                <li key={`${index}-${title}`} className="font-display text-title text-foreground">
+                  {frogs.length > 1 && <span className="text-muted-foreground mr-2 font-sans text-label tabular-nums">{index + 1}</span>}
+                  {title}
+                </li>
+              ))}
+            </ol>
           </div>
         ) : (
           <p className="text-muted-foreground text-body">

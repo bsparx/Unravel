@@ -402,12 +402,19 @@ model User {
   // Close the day. When on, /close starts with an Ending Summary comparing
   // today's habits & hours against monthly and weekday averages, with optional
   // reflection prompts — and completing it counts as a daily habit in /stats.
-  endingSummaryEnabled      Boolean  @default(false)
+  endingSummaryEnabled Boolean @default(false)
 
   // Statistics (/stats on web). How many days each rolling window covers:
   // 7 (1 week, default), 14 (2 weeks), 21 (3 weeks), or 28 (4 weeks).
   // The Ubuntu desktop companion keeps its own fixed 14-day view.
-  statsWindowDays           Int      @default(7)
+  statsWindowDays Int @default(7)
+
+  // Eating the Frog (Skills). How many frogs a day can hold (1-5): the
+  // things that matter most, done before anything else. And whether the
+  // close of the day asks for tomorrow's frogs; off, they're chosen on the
+  // day itself.
+  frogCount   Int     @default(1)
+  frogAtClose Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -449,6 +456,7 @@ model User {
   desktopAuthCodes    DesktopAuthCode[]
   devLogs             DevLog[]
   devTopicChecks      DevTopicCheck[]
+  frogs               Frog[]
 }
 
 // ---------------------------------------------------------------- lists
@@ -545,6 +553,9 @@ model Task {
   /// the habits stacked on top of this one.
   cue    HabitCue?  @relation("HabitCueOwner")
   cuedBy HabitCue[] @relation("HabitCueAnchor")
+
+  /// The days this task was a frog (Eating the Frog).
+  frogs Frog[]
 
   @@index([userId, type, completedAt, archivedAt, dueDate])
   @@index([userId, projectId, sortOrder])
@@ -965,8 +976,8 @@ model DayLog {
 
   date DateTime @db.Date
 
-  /// The one thing. Always a real Task, even when typed fresh in the morning
-  /// pass — that is what makes it clickable straight into the timer.
+  /// The one thing, from before Eating the Frog. History only: the day's
+  /// frogs live in Frog now, and every selection here was copied across.
   selectedTaskId String?
   selectedTask   Task?     @relation("DayLogSelection", fields: [selectedTaskId], references: [id], onDelete: SetNull)
   selectedAt     DateTime?
@@ -2000,4 +2011,39 @@ model DevTopicCheck {
   createdAt DateTime @default(now())
 
   @@unique([userId, topicId])
+}
+
+// ---------------------------------------------------------------- eating the frog
+
+/// One frog: a thing that matters most on a day, eaten before anything else
+/// (Brian Tracy, "Eat That Frog"). SPARSE: rows exist only for days frogs
+/// were chosen, the night before on /close or on the day itself.
+///
+/// Exactly one of `taskId` / `practice` is set. A frog is a to-do or a habit
+/// (a Task), or a practice from Mind, Heart, Body or Skills, named by its
+/// scene key ("meditate", "prayer", "development"). Whether it was eaten is
+/// never stored: it's read from the thing itself (the to-do completed, the
+/// habit's day DONE, the practice done that day), so ticking it anywhere in
+/// the app counts. See lib/frogs.ts.
+model Frog {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// The user's own calendar day, stored at UTC midnight.
+  date     DateTime @db.Date
+  /// 0-based, dense: the order to eat them in, ugliest first.
+  position Int
+
+  taskId   String?
+  task     Task?   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  practice String?
+
+  createdAt DateTime @default(now())
+
+  // NULLs are distinct in Postgres, so practice frogs don't collide on the
+  // first and task frogs don't collide on the second.
+  @@unique([userId, date, taskId])
+  @@unique([userId, date, practice])
+  @@index([userId, date])
 }

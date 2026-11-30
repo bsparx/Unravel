@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { supportedTimeZones } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { normalizeFastDays, normalizeWindow } from "@/lib/fasting";
+import { clampFrogCount } from "@/lib/frogs";
 import { clampCount, templateOrDefault } from "@/lib/practices";
 import { normalizeStatsWindowDays } from "@/lib/stats-summary";
 
@@ -93,6 +94,8 @@ export default async function SettingsPage() {
           bodyExercisesSceneEnabled: user.bodyExercisesSceneEnabled,
           bodyFastingSceneEnabled: user.bodyFastingSceneEnabled,
           endingSummaryEnabled: user.endingSummaryEnabled,
+          frogCount: clampFrogCount(user.frogCount),
+          frogAtClose: user.frogAtClose,
           statsWindowDays: normalizeStatsWindowDays(user.statsWindowDays),
           fastKind: user.fastKind,
           fastEatStart: window.eatStart,

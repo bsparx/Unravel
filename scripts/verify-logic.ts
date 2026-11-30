@@ -79,6 +79,18 @@ import {
   woopPracticeSeconds,
 } from "@/lib/practice-time";
 import { SCENE_KEYS } from "@/lib/scenes";
+import {
+  DEFAULT_FROG_COUNT,
+  FROG_COUNTS,
+  FROG_PRACTICES,
+  PRACTICE_INFO,
+  clampFrogCount,
+  countFrogs,
+  frogDayKept,
+  frogKey,
+  frogProgress,
+  isFrogPractice,
+} from "@/lib/frogs";
 import { SANDBAGS, SCENES, sceneCaption, stageIdsAt, type SceneKey } from "@/lib/scenes";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -89,6 +101,7 @@ import { GroveScene } from "@/components/scenes/grove-scene";
 import { LibraryScene } from "@/components/scenes/library-scene";
 import { OasisScene } from "@/components/scenes/oasis-scene";
 import { OrchardScene } from "@/components/scenes/orchard-scene";
+import { PondScene } from "@/components/scenes/pond-scene";
 import { RiverScene } from "@/components/scenes/river-scene";
 import { StationScene } from "@/components/scenes/station-scene";
 import type { SceneProps } from "@/components/scenes/scene-frame";
@@ -4237,6 +4250,7 @@ check("every stage of every scene is drawn, and only once it's due", () => {
     exercises: GroveScene,
     fasting: OrchardScene,
     development: StationScene,
+    frog: PondScene,
   };
   for (const tab of SCENE_KEYS) {
     const scene = SCENES[tab];
@@ -4512,8 +4526,8 @@ check("gratitude and du'a moved to Heart; Mind keeps the other five", () => {
   assert.equal(MIND_TABS.length, 5);
   assert.deepEqual(enabledHeartTabs({ prayer: false, gratitude: false, dua: true, recitation: true }), ["dua", "recitation"]);
   assert.deepEqual(enabledHeartTabs({ prayer: true, gratitude: false, dua: false, recitation: false }), ["prayer"]);
-  // Every practice has its scene — Heart (4), Mind (5), Body (2) and Skills (1).
-  assert.equal(new Set(SCENE_KEYS).size, 12);
+  // Every practice has its scene — Heart (4), Mind (5), Body (2) and Skills (2).
+  assert.equal(new Set(SCENE_KEYS).size, 13);
   assert.equal(SCENES.recitation.stages[0].id, "spring");
   assert.equal(sceneCaption(SCENES.recitation, tend(days(kept(61)))).title, "The oasis is in full light.");
   assert.equal(sceneCaption(SCENES.recitation, tend(days("..............."))).line, "Recite today's set to bring a spring welling up.");
@@ -5441,6 +5455,11 @@ check("close ritual inserts ending summary first only when toggled on", () => {
   assert.equal(nextCloseStep("one-thing", true), "worry");
   assert.equal(nextCloseStep("worry", true), "handoff");
   assert.equal(nextCloseStep("handoff", true), null);
+  // Frogs chosen on the day: the close skips tomorrow's frogs.
+  assert.deepEqual(closeSteps(false, false), ["worry", "handoff"]);
+  assert.deepEqual(closeSteps(true, false), ["summary", "worry", "handoff"]);
+  assert.equal(nextCloseStep("summary", true, false), "worry");
+  assert.equal(parseCloseStep("one-thing", false, false), "worry", "a stale link lands on the first step there is");
 });
 
 check("ending summary compares today fairly against monthly and weekday averages", () => {
@@ -5753,8 +5772,9 @@ check("desktop API zod schemas validate exchange, settings, start, and timer act
 console.log("\nskills — development roadmaps and notes");
 
 check("Skills starts with Development, and it keeps a station", () => {
-  assert.deepEqual([...SKILL_TABS], ["development"]);
+  assert.deepEqual([...SKILL_TABS], ["development", "frog"], "Development first, then Eating the Frog");
   assert.ok(SCENE_KEYS.includes("development"));
+  assert.ok(SCENE_KEYS.includes("frog"));
   const station = SCENES.development;
   assert.equal(station.noun, "station");
   assert.equal(sceneCaption(station, tend(days("..............x"))).line, "Today brought the core module.");
@@ -5839,6 +5859,57 @@ check("a note needs a language and a line; topics are bounded", () => {
   assert.equal(devLogSchema.safeParse({ ...base, date: "yesterday" }).success, false);
   assert.ok(devTopicsSchema.safeParse({ language: "go", topics: ["go.basics.constants-and-iota"], checked: "true" }).success);
   assert.equal(devTopicsSchema.safeParse({ language: "go", topics: [], checked: "true" }).success, false);
+});
+
+console.log("\neating the frog — the day's frogs and the pond");
+
+check("a day counts once it had a frog and every frog was eaten", () => {
+  assert.equal(frogDayKept([]), false, "no frog chosen is a missed day");
+  assert.equal(frogDayKept([{ eaten: true }]), true);
+  assert.equal(frogDayKept([{ eaten: true }, { eaten: false }]), false, "half the frogs isn't the day");
+  assert.equal(frogDayKept([{ eaten: true }, { eaten: true }]), true);
+});
+
+check("the count is one by default, and never past five", () => {
+  assert.equal(DEFAULT_FROG_COUNT, 1);
+  assert.equal(clampFrogCount(undefined), 1);
+  assert.equal(clampFrogCount(0), 1);
+  assert.equal(clampFrogCount(3), 3);
+  assert.equal(clampFrogCount(9), 5);
+  assert.deepEqual([...FROG_COUNTS], [1, 2, 3, 4, 5]);
+});
+
+check("every practice but the pond can be a frog, and says where it's done", () => {
+  assert.ok(isFrogPractice("meditate"));
+  assert.ok(isFrogPractice("development"));
+  assert.equal(isFrogPractice("frog"), false, "eating the frog can't be its own frog");
+  assert.equal(isFrogPractice("cobol"), false);
+  for (const practice of FROG_PRACTICES) {
+    assert.ok(PRACTICE_INFO[practice].href.startsWith("/"), `${practice} links somewhere`);
+  }
+  assert.equal(FROG_PRACTICES.length, SCENE_KEYS.length - 1);
+});
+
+check("frog lines read plainly", () => {
+  assert.equal(countFrogs(1), "one frog");
+  assert.equal(countFrogs(2), "two frogs");
+  assert.equal(frogProgress([]), "No frog chosen yet");
+  assert.equal(frogProgress([{ eaten: false }]), "Still on the plate");
+  assert.equal(frogProgress([{ eaten: true }]), "Eaten");
+  assert.equal(frogProgress([{ eaten: true }, { eaten: false }]), "One eaten, one to go");
+  assert.equal(frogProgress([{ eaten: true }, { eaten: true }]), "Both eaten");
+  assert.equal(frogProgress([{ eaten: false }, { eaten: false }, { eaten: false }]), "Three frogs to eat");
+  assert.equal(frogKey({ kind: "practice", id: "meditate" }), "practice:meditate");
+});
+
+check("the pond keeps by the same rule: a missed frog day takes the newest stage", () => {
+  const pond = SCENES.frog;
+  assert.equal(pond.noun, "pond");
+  assert.deepEqual(stageIdsAt(pond, 3), ["spawn", "pad", "hatchlings"]);
+  assert.equal(sceneCaption(pond, tend(days("..............x"))).line, "Today brought a clutch of frogspawn in the shallows.");
+  assert.equal(sceneCaption(pond, tend(days("..............."))).line, "Eat your frog today to bring a clutch of frogspawn in the shallows.");
+  assert.equal(sceneCaption(pond, tend(days(kept(61)))).title, "The whole pond is singing, and the giant lily is open.");
+  assert.equal(tend(days("xxx.x")).level, 3, "three, one missed, then one more");
 });
 
 console.log(`\n${passed} checks passed.\n`);

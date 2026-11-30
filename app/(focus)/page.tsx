@@ -7,17 +7,18 @@ import { YesterdaySummaryCard } from "@/components/yesterday-summary-card";
 import { ensureUser, type requireUser } from "@/lib/auth";
 import { getRawCaptures } from "@/lib/captures";
 import { formatFullDate, minuteOfDayLocal, toISODate, todayLocal } from "@/lib/dates";
-import { getDayLog } from "@/lib/day-log";
 import { prisma } from "@/lib/db";
 import { formatMinutes } from "@/lib/dates";
 import { getYesterdayEndingSummary } from "@/lib/ending-summary-data";
+import { clampFrogCount } from "@/lib/frogs";
+import { getFrogDays } from "@/lib/frogs-data";
 import { getProjects } from "@/lib/tasks";
 
+import { FrogsCard } from "./_components/frogs-card";
 import {
   MorningPass,
   type PassOption,
 } from "./_components/morning-pass";
-import { OneThingCard } from "./_components/one-thing-card";
 
 /** How many candidates the morning pass offers. Short on purpose. */
 const CANDIDATES = 5;
@@ -30,12 +31,14 @@ export default async function HomePage() {
 
   const today = todayLocal(user.timezone);
   const dateISO = toISODate(today);
-  const [dayLog, yesterdaySummary] = await Promise.all([
-    getDayLog(user, today),
+  const count = clampFrogCount(user.frogCount);
+  const [[frogDay], yesterdaySummary] = await Promise.all([
+    getFrogDays(user, [today]),
     getYesterdayEndingSummary(user),
   ]);
+  const chosen = frogDay.frogs.length > 0;
   // Only the pass needs these, and they don't depend on each other.
-  const [options, projects] = dayLog?.selectedTask
+  const [options, projects] = chosen
     ? [[], []]
     : await Promise.all([candidateOptions(user), getProjects(user)]);
 
@@ -56,13 +59,15 @@ export default async function HomePage() {
 
       {/* One frosted panel, so the choice has a place to land on the field. */}
       <section className="bg-card animate-rise rounded-[28px] border border-[var(--card-edge)] px-5 pt-4 pb-6 shadow-[var(--card-shadow)] [animation-delay:60ms] sm:px-8 sm:pb-8">
-        {dayLog?.selectedTask ? (
-          <OneThingCard dayLog={dayLog} dateISO={dateISO} />
+        {chosen ? (
+          <FrogsCard day={frogDay} count={count} />
         ) : (
           <MorningPass
             options={options}
             dateISO={dateISO}
             projects={projects}
+            day={frogDay}
+            count={count}
           />
         )}
       </section>

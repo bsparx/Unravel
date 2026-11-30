@@ -53,13 +53,13 @@ export const GLOSSARY = {
     why: "Over time the patterns show up here, and a pattern you can see is easier to plan around.",
   },
   frog: {
-    title: "The frog",
-    what: "Today's one thing: the task that matters most, and usually the one you'd rather put off.",
-    why: "Do it first and the rest of the day gets easier. Its first step is shown, so starting isn't a decision.",
+    title: "Eating the frog",
+    what: "The thing that matters most today, and usually the one you'd rather put off. A frog can be a to-do, a habit, or a practice from Mind, Heart, Body or Skills; Settings says how many a day holds (one, unless you choose more). Choose them the night before when you close the day, or on the day itself.",
+    why: "Eat it first and nothing worse can happen the rest of the day (Mark Twain, by way of Brian Tracy). Every day each frog is eaten, the pond on Skills grows: spawn, tadpoles, froglets, and at sixty a whole pond singing.",
   },
   close: {
     title: "Closing the day",
-    what: "A short evening ritual: optionally review your ending summary, pick tomorrow's frog, and empty what's still on your mind. Then the day hands off to rest.",
+    what: "A short evening ritual: optionally review your ending summary, choose tomorrow's frogs, and empty what's still on your mind. Then the day hands off to rest.",
     why: "Tomorrow starts already decided, and the day ends instead of trailing off.",
   },
   endingSummary: {
@@ -169,7 +169,7 @@ export const GLOSSARY = {
   },
   skills: {
     title: "Skills",
-    what: "The skills you're cultivating, one tab each. Development is the first: a little coding, or something new learned, every day. More skills can join it later.",
+    what: "The skills you're cultivating, one tab each. Development: a little coding, or something new learned, every day. Eating the Frog: the things that matter most, done before anything else. More skills can join them later.",
     why: "A skill grows from small, regular practice far more than from the odd long weekend. Each one keeps a scene, so showing up is something you can see.",
   },
   development: {

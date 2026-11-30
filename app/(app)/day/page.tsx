@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, Plus } from "lucide-react";
 
+import { FrogsFirst } from "@/components/frogs/frogs-first";
 import { LinkStatusSwap } from "@/components/link-status-swap";
 import { YesterdaySummaryCard } from "@/components/yesterday-summary-card";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ import {
   todayLocal,
 } from "@/lib/dates";
 import { getYesterdayEndingSummary } from "@/lib/ending-summary-data";
+import { clampFrogCount } from "@/lib/frogs";
+import { getFrogDays } from "@/lib/frogs-data";
 import { getRenewingSoon } from "@/lib/subscriptions-data";
 import { getTodayView } from "@/lib/tasks";
 import { getBlocks } from "@/lib/time-blocks";
@@ -29,11 +32,12 @@ export default async function TodayPage() {
   // Every section only needs today's date, so the whole page loads in one
   // parallel round rather than one waterfall step per section.
   const today = todayLocal(user.timezone);
-  const [view, blocks, renewals, yesterdaySummary] = await Promise.all([
+  const [view, blocks, renewals, yesterdaySummary, [frogDay]] = await Promise.all([
     getTodayView(user),
     getBlocks(user, today, 1),
     getRenewingSoon(user),
     getYesterdayEndingSummary(user),
+    getFrogDays(user, [today]),
   ]);
   // Daydream blocks live on /calendar only — /day never sees them.
   const plannedBlocks = blocks.filter((block) => block.kind !== "DAYDREAM");
@@ -75,6 +79,9 @@ export default async function TodayPage() {
       {yesterdaySummary && (
         <YesterdaySummaryCard report={yesterdaySummary} className="mb-6" />
       )}
+
+      {/* The frogs before anything else (Eating the Frog, lib/frogs.ts). */}
+      <FrogsFirst day={frogDay} count={clampFrogCount(user.frogCount)} />
 
       {/* One obvious quest, then the day's shape. Everything below is
           optional. The hero reads the calendar's blocks and the anchored

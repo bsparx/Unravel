@@ -10,6 +10,7 @@ import {
   nextModule,
   type DevLanguageKey,
 } from "@/lib/dev-roadmaps";
+import type { FrogView } from "@/lib/frogs-data";
 import { historySince, tend, type Tending } from "@/lib/tending";
 
 /** The most notes the Development tab's journal shows. */
@@ -56,7 +57,7 @@ export type DevelopmentView = {
 };
 
 /** Everything /skills shows: one view per skill tab. */
-export type SkillsView = { development: DevelopmentView };
+export type SkillsView = { development: DevelopmentView; frog: FrogView };
 
 export type DevRoadmapView = {
   language: DevLanguageKey;

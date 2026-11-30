@@ -6,15 +6,13 @@ import { redirect } from "next/navigation";
 import { startRecoverySession } from "@/app/(app)/timer/actions";
 import { requireUser } from "@/lib/auth";
 import { closeStepHref, nextCloseStep } from "@/lib/close-ritual";
-import { addDays, parseLocalDate, todayLocal } from "@/lib/dates";
-import { markDayClosed, setSelectedTask } from "@/lib/day-log";
+import { todayLocal } from "@/lib/dates";
+import { markDayClosed } from "@/lib/day-log";
 import { prisma } from "@/lib/db";
-import { parseQuickAdd } from "@/lib/quick-parse";
 import {
   endingSummarySchema,
   formValues,
   journalSchema,
-  selectOneThingSchema,
 } from "@/lib/validation";
 import { Prisma, type JournalKind } from "@/lib/generated/prisma/client";
 
@@ -68,7 +66,7 @@ export async function saveEndingSummary(formData: FormData): Promise<void> {
     revalidatePath("/stats");
   }
 
-  advance("summary", user.endingSummaryEnabled);
+  advance("summary", user);
 }
 
 /**
@@ -105,32 +103,20 @@ export async function saveMissedNotes(
   return { ok: true };
 }
 
-/** Step 1 — tomorrow's one thing. Closes the loop with the morning pass. */
-export async function setTomorrowOneThing(formData: FormData): Promise<void> {
+/**
+ * Step 1 — tomorrow's frogs. They're saved by the chooser as they're set
+ * (app/actions/frogs.ts), so moving on is all that's left.
+ */
+export async function nextFromFrogs(): Promise<void> {
   const user = await requireUser();
-  const tomorrow = addDays(todayLocal(user.timezone), 1);
-
-  const parsed = selectOneThingSchema.safeParse({
-    date: formData.get("date"),
-    taskId: formData.get("taskId") || undefined,
-    captureId: formData.get("captureId") || undefined,
-    title: formData.get("title") || undefined,
-  });
-
-  if (parsed.success) {
-    const date = parseLocalDate(parsed.data.date) ?? tomorrow;
-    const taskId = await resolveTask(user.id, parsed.data, date);
-    if (taskId) await setSelectedTask(user.id, date, taskId);
-  }
-
-  advance("one-thing", user.endingSummaryEnabled);
+  advance("one-thing", user);
 }
 
 /** Step 2 — the worry dump. */
 export async function saveWorry(formData: FormData): Promise<void> {
   const user = await requireUser();
   await saveJournal(user, formData, "WORRY");
-  advance("worry", user.endingSummaryEnabled);
+  advance("worry", user);
 }
 
 /**
@@ -161,9 +147,9 @@ export async function bailOut(): Promise<void> {
 
 function advance(
   from: Parameters<typeof nextCloseStep>[0],
-  includeSummary: boolean,
+  user: { endingSummaryEnabled: boolean; frogAtClose: boolean },
 ) {
-  const next = nextCloseStep(from, includeSummary);
+  const next = nextCloseStep(from, user.endingSummaryEnabled, user.frogAtClose);
   revalidatePath("/close");
   redirect(next ? closeStepHref(next) : "/");
 }
@@ -193,65 +179,4 @@ async function saveJournal(
     create: { userId: user.id, date, kind, body },
     update: { body },
   });
-}
-
-async function resolveTask(
-  userId: string,
-  input: { taskId?: string; captureId?: string; title?: string },
-  date: Date,
-): Promise<string | null> {
-  if (input.taskId) {
-    const owned = await prisma.task.findFirst({
-      where: { id: input.taskId, userId },
-      select: { id: true },
-    });
-    return owned?.id ?? null;
-  }
-
-  if (input.captureId) {
-    const capture = await prisma.capture.findFirst({
-      where: { id: input.captureId, userId },
-    });
-    if (!capture) return null;
-    if (capture.promotedTaskId) return capture.promotedTaskId;
-
-    const { title, minutes, priority } = parseQuickAdd(capture.body);
-    // Created through the capture's relation: the task and the "promoted"
-    // mark land in one write.
-    const promoted = await prisma.capture.update({
-      where: { id: capture.id },
-      data: {
-        status: "PROMOTED",
-        promotedTask: {
-          create: {
-            userId,
-            type: "TODO",
-            title: (title || capture.body).slice(0, 200),
-            priority,
-            estimatedSeconds: minutes ? minutes * 60 : null,
-            dueDate: date,
-            sortOrder: Date.now(),
-          },
-        },
-      },
-      select: { promotedTaskId: true },
-    });
-
-    return promoted.promotedTaskId;
-  }
-
-  if (input.title) {
-    const task = await prisma.task.create({
-      data: {
-        userId,
-        type: "TODO",
-        title: input.title.slice(0, 200),
-        dueDate: date,
-        sortOrder: Date.now(),
-      },
-    });
-    return task.id;
-  }
-
-  return null;
 }

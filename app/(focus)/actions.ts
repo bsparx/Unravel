@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { parseLocalDate, todayLocal } from "@/lib/dates";
-import { setSelectedTask } from "@/lib/day-log";
+import { parseLocalDate } from "@/lib/dates";
+import { clampFrogCount } from "@/lib/frogs";
+import type { User } from "@/lib/generated/prisma/client";
 import { parseQuickAdd } from "@/lib/quick-parse";
 import { stepCreateRows } from "@/lib/step-sync";
 import {
@@ -21,10 +22,32 @@ function revalidateFocus() {
   revalidatePath("/day");
   revalidatePath("/behavior");
   revalidatePath("/close");
+  revalidatePath("/skills");
 }
 
 /**
- * Choose the one thing for a day.
+ * Make a task one of the day's frogs (lib/frogs.ts): the next one in line, or,
+ * when the day already holds as many as Settings allows, in place of the last.
+ */
+async function addTaskFrog(user: User, date: Date, taskId: string): Promise<void> {
+  const rows = await prisma.frog.findMany({
+    where: { userId: user.id, date },
+    orderBy: { position: "asc" },
+    select: { id: true, taskId: true, position: true },
+  });
+  if (rows.some((row) => row.taskId === taskId)) return;
+  const last = rows.at(-1);
+  if (last && rows.length >= clampFrogCount(user.frogCount)) {
+    await prisma.frog.update({ where: { id: last.id }, data: { taskId, practice: null } });
+    return;
+  }
+  await prisma.frog.create({
+    data: { userId: user.id, date, taskId, position: last ? last.position + 1 : 0 },
+  });
+}
+
+/**
+ * Choose a frog for a day, from the morning pass's short list.
  *
  * Accepts three routes in: an existing task, a captured thought (which becomes
  * a task), or freshly typed text (which also becomes a task). It always ends
@@ -80,14 +103,14 @@ export async function selectOneThing(
     return { status: "error", message: "Pick something, or type it." };
   }
 
-  await setSelectedTask(user.id, date, resolvedTaskId);
+  await addTaskFrog(user, date, resolvedTaskId);
   revalidateFocus();
 
   return { status: "success" };
 }
 
 /**
- * The one thing, set up in full: steps, an estimate, how the timer should open.
+ * A frog, set up in full: steps, an estimate, how the timer should open.
  *
  * A separate route in from `selectOneThing` because it's a different act.
  * That one picks something that already exists; this one is the task form, and
@@ -144,23 +167,13 @@ export async function createOneThing(
     },
   });
 
-  await setSelectedTask(user.id, date, task.id);
+  await addTaskFrog(user, date, task.id);
   revalidateFocus();
   // The task list and calendar both gained a row.
   revalidatePath("/tasks");
   revalidatePath("/calendar");
 
   return { status: "success", message: "That's the frog." };
-}
-
-/** Change your mind. The task itself is untouched. */
-export async function clearOneThing(formData: FormData): Promise<void> {
-  const user = await requireUser();
-  const raw = String(formData.get("date") ?? "");
-  const date = parseLocalDate(raw) ?? todayLocal(user.timezone);
-
-  await setSelectedTask(user.id, date, null);
-  revalidateFocus();
 }
 
 async function promoteToTask(

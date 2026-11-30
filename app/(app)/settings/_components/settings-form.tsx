@@ -24,6 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WEEKDAYS } from "@/lib/dates";
+import { FROG_COUNTS } from "@/lib/frogs";
+import { cn } from "@/lib/utils";
 import type { FastKindId, FastWindow } from "@/lib/fasting";
 import {
   STATS_WINDOW_OPTIONS,
@@ -65,6 +67,8 @@ export type SettingsValues = {
   bodyExercisesSceneEnabled: boolean;
   bodyFastingSceneEnabled: boolean;
   endingSummaryEnabled: boolean;
+  frogCount: number;
+  frogAtClose: boolean;
   statsWindowDays: StatsWindowDays;
   fastKind: FastKindId;
   fastEatStart: number;
@@ -116,6 +120,7 @@ export function SettingsForm({
     eatEnd: values.fastEatEnd,
   });
   const [fastDays, setFastDays] = useState<number[]>(values.fastDaysOfWeek);
+  const [frogCount, setFrogCount] = useState(values.frogCount);
 
   const error = (field: string) =>
     state.status === "error" ? state.fieldErrors?.[field] : undefined;
@@ -509,6 +514,63 @@ export function SettingsForm({
               <input type="hidden" name="fastDaysOfWeek" value={fastDays.join(",")} />
             </div>
           </div>
+        </section>
+
+        <section id="frog" className="scroll-mt-8 space-y-4">
+          <div>
+            <h2 className="font-display text-title flex items-center gap-1">
+              Eating the Frog <InfoTip term="frog" />
+            </h2>
+            <p className="text-muted-foreground text-label">
+              The things that matter most each day, done before anything else.
+              A frog can be a to-do, a habit, or a practice from Mind, Heart,
+              Body or Skills. Every day each frog is eaten, the pond on Skills
+              grows.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <p id="frogCount-label" className="text-label font-medium">
+              Frogs a day
+            </p>
+            <div role="radiogroup" aria-labelledby="frogCount-label" className="flex flex-wrap gap-2">
+              {FROG_COUNTS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={frogCount === n}
+                  onClick={() => setFrogCount(n)}
+                  className={cn(
+                    "focus-visible:ring-ring flex size-11 items-center justify-center rounded-full border text-body font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                    frogCount === n
+                      ? "bg-primary border-primary text-primary-foreground"
+                      : "border-border hover:bg-muted",
+                  )}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="text-muted-foreground text-label">
+              {frogCount === 1
+                ? "One frog: the single most important thing. The classic."
+                : `Up to ${frogCount}: eat the ugliest first, then the rest, then everything else. A day counts once every frog you chose is eaten.`}
+            </p>
+            <input type="hidden" name="frogCount" value={frogCount} />
+            {error("frogCount") && (
+              <p role="alert" className="text-destructive text-label">
+                {error("frogCount")}
+              </p>
+            )}
+          </div>
+
+          <CheckboxField
+            id="frogAtClose"
+            label="Choose tomorrow's frogs when I close the day"
+            hint="Closing the day asks for tomorrow's frogs, so the morning starts already decided. Off, you choose them on the day itself, on Today or on Skills."
+            defaultChecked={values.frogAtClose}
+          />
         </section>
 
         <section id="close" className="scroll-mt-8 space-y-4">

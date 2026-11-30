@@ -15,6 +15,7 @@ import { GroveScene } from "./grove-scene";
 import { LibraryScene } from "./library-scene";
 import { OasisScene } from "./oasis-scene";
 import { OrchardScene } from "./orchard-scene";
+import { PondScene } from "./pond-scene";
 import { RiverScene } from "./river-scene";
 import type { SceneProps } from "./scene-frame";
 import { StationScene } from "./station-scene";
@@ -35,6 +36,7 @@ export const SCENE_ART: Record<SceneKey, ComponentType<SceneProps>> = {
   exercises: GroveScene,
   fasting: OrchardScene,
   development: StationScene,
+  frog: PondScene,
 };
 
 /** Each practice's own colour for a day kept, as on its tab. */
@@ -51,6 +53,7 @@ const DAY_DOT: Record<SceneKey, string> = {
   exercises: "bg-[var(--grove-dot)]",
   fasting: "bg-[var(--orchard-dot)]",
   development: "bg-[var(--station-dot)]",
+  frog: "bg-[var(--pond-dot)]",
 };
 
 /**

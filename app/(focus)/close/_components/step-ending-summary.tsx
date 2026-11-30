@@ -44,6 +44,7 @@ export function StepEndingSummary({
   days,
   initial,
   alreadySaved,
+  includeFrogs = true,
 }: {
   todayISO: string;
   todayLabel: string;
@@ -56,6 +57,8 @@ export function StepEndingSummary({
     missedNotes: MissedHabitNote[];
   };
   alreadySaved: boolean;
+  /** Whether tomorrow's frogs come next (User.frogAtClose). */
+  includeFrogs?: boolean;
 }) {
   const { excludedSet } = useExcludedItems();
   const initialMissedNotes = initial.missedNotes;
@@ -133,6 +136,7 @@ export function StepEndingSummary({
         <CloseStepNav
           current="summary"
           includeSummary={true}
+          includeFrogs={includeFrogs}
           dateLabel={todayLabel}
         />
 
@@ -442,7 +446,7 @@ export function StepEndingSummary({
             </Button>
 
             <Link
-              href="/close?step=one-thing"
+              href={includeFrogs ? "/close?step=one-thing" : "/close?step=worry"}
               className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-lg px-2 text-label underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none"
             >
               Skip for tonight
