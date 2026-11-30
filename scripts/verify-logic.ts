@@ -80,16 +80,15 @@ import {
 } from "@/lib/practice-time";
 import { SCENE_KEYS } from "@/lib/scenes";
 import {
-  DEFAULT_FROG_COUNT,
-  FROG_COUNTS,
   FROG_PRACTICES,
+  MAX_FROGS,
   PRACTICE_INFO,
-  clampFrogCount,
   countFrogs,
   frogDayKept,
   frogKey,
   frogProgress,
   isFrogPractice,
+  placeOnPond,
 } from "@/lib/frogs";
 import { SANDBAGS, SCENES, sceneCaption, stageIdsAt, type SceneKey } from "@/lib/scenes";
 import { createElement, type ComponentType } from "react";
@@ -5870,13 +5869,22 @@ check("a day counts once it had a frog and every frog was eaten", () => {
   assert.equal(frogDayKept([{ eaten: true }, { eaten: true }]), true);
 });
 
-check("the count is one by default, and never past five", () => {
-  assert.equal(DEFAULT_FROG_COUNT, 1);
-  assert.equal(clampFrogCount(undefined), 1);
-  assert.equal(clampFrogCount(0), 1);
-  assert.equal(clampFrogCount(3), 3);
-  assert.equal(clampFrogCount(9), 5);
-  assert.deepEqual([...FROG_COUNTS], [1, 2, 3, 4, 5]);
+check("a day holds as many frogs as are put on the pond, in that order", () => {
+  const f = (key: string) => ({ key });
+  const keys = (pond: { key: string }[]) => pond.map((frog) => frog.key).join(",");
+  let pond = placeOnPond([], f("a"), null);
+  pond = placeOnPond(pond, f("b"), null);
+  pond = placeOnPond(pond, f("c"), null);
+  pond = placeOnPond(pond, f("d"), null);
+  assert.equal(keys(pond), "a,b,c,d", "tapping adds to the end, past any old limit");
+  assert.equal(keys(placeOnPond(pond, f("e"), 1)), "a,e,b,c,d", "dropped on a taken pad, it slots in there");
+  assert.equal(keys(placeOnPond(pond, f("a"), 2)), "b,c,a,d", "a pad dragged onto another moves to its place");
+  assert.equal(keys(placeOnPond(pond, f("b"), 0)), "b,a,c,d");
+  assert.equal(keys(placeOnPond(pond, f("e"), Number.MAX_SAFE_INTEGER)), "a,b,c,d,e", "dropped on the open pond: the end");
+  assert.equal(keys(placeOnPond(pond, f("c"), null)), "a,b,d,c", "no doubles: it moves");
+  const full = Array.from({ length: MAX_FROGS }, (_, i) => f(String(i)));
+  assert.equal(placeOnPond(full, f("x"), 0).length, MAX_FROGS, "a full pond pushes nothing off");
+  assert.equal(keys(placeOnPond(full, f("3"), 0)).split(",")[0], "3", "but still reorders");
 });
 
 check("every practice but the pond can be a frog, and says where it's done", () => {
@@ -5893,6 +5901,8 @@ check("every practice but the pond can be a frog, and says where it's done", () 
 check("frog lines read plainly", () => {
   assert.equal(countFrogs(1), "one frog");
   assert.equal(countFrogs(2), "two frogs");
+  assert.equal(countFrogs(7), "seven frogs");
+  assert.equal(countFrogs(12), "12 frogs");
   assert.equal(frogProgress([]), "No frog chosen yet");
   assert.equal(frogProgress([{ eaten: false }]), "Still on the plate");
   assert.equal(frogProgress([{ eaten: true }]), "Eaten");

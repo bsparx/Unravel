@@ -24,14 +24,14 @@ import { FrogPondLazy } from "./frog-pond-lazy";
  * Everything the rest of the app can do is deliberately absent here: no
  * counts of overdue things, no calendar. That's all one tap away at /day.
  */
-export function FrogsCard({ day, count }: { day: FrogDay; count: number }) {
+export function FrogsCard({ day }: { day: FrogDay }) {
   const [choosing, setChoosing] = useState(false);
   const [eating, startEating] = useTransition();
   const { frogs } = day;
   const allEaten = frogs.length > 0 && frogs.every((frog) => frog.eaten);
   const index = frogs.findIndex((frog) => !frog.eaten);
   const now = index >= 0 ? frogs[index] : frogs[0];
-  const several = frogs.length > 1 || count > 1;
+  const several = frogs.length > 1;
 
   return (
     <div className="w-full">
@@ -110,11 +110,11 @@ export function FrogsCard({ day, count }: { day: FrogDay; count: number }) {
       {several && (
         <section aria-label="Today's frogs" className="border-border/70 mt-8 border-t pt-6">
           <p className="text-muted-foreground mb-3 text-label">{frogProgress(frogs)}</p>
-          <FrogList day={day} count={count} canEat compact onChoose={() => setChoosing(true)} />
+          <FrogList day={day} canEat compact onChoose={() => setChoosing(true)} />
         </section>
       )}
 
-      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} count={count} />
+      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} />
     </div>
   );
 }

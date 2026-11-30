@@ -642,7 +642,6 @@ export const settingsSchema = z.object({
   bodyExercisesSceneEnabled: z.coerce.boolean().default(true),
   bodyFastingSceneEnabled: z.coerce.boolean().default(true),
   endingSummaryEnabled: z.coerce.boolean().default(false),
-  frogCount: z.coerce.number().int().min(1, "At least one frog.").max(5, "Five frogs at most.").default(1),
   frogAtClose: z.coerce.boolean().default(true),
   statsWindowDays: z.coerce
     .number()

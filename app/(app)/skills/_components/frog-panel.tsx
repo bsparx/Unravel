@@ -9,18 +9,19 @@ import { FrogList } from "@/components/frogs/frog-list";
 import { InfoTip } from "@/components/info-tip";
 import { SceneCard } from "@/components/scenes/scene-card";
 import { Button } from "@/components/ui/button";
-import { countFrogs, frogNoun, frogProgress } from "@/lib/frogs";
+import { frogNoun, frogProgress } from "@/lib/frogs";
 import type { FrogDay, FrogView } from "@/lib/frogs-data";
 
 /**
  * Eating the Frog: the thing that matters most, done first. The pond at the
  * top grows a stage for every day each frog is eaten; under it, today's
- * frogs to eat and tomorrow's to choose ahead.
+ * frogs to eat and tomorrow's to choose ahead. A day holds as many frogs as
+ * you drag onto its pond, in the order you put them there.
  */
 export function FrogPanel({ view }: { view: FrogView }) {
   const [choosing, setChoosing] = useState<"today" | "tomorrow" | null>(null);
   const day = choosing === "tomorrow" ? view.tomorrow : view.today;
-  const noun = frogNoun(view.count);
+  const today = view.today.frogs;
 
   return (
     <div className="space-y-14">
@@ -28,37 +29,32 @@ export function FrogPanel({ view }: { view: FrogView }) {
 
       <DayCard
         id="frog-today"
-        title={`Today's ${noun}`}
+        title={`Today's ${frogNoun(Math.max(1, today.length))}`}
         day={view.today}
-        count={view.count}
         canEat
         line={
-          view.today.frogs.length === 0
-            ? view.count === 1
-              ? "The one thing that matters most today, and probably the one you'd rather put off. Choose it, then eat it before anything else."
-              : `Up to ${countFrogs(view.count)}: the things that matter most today. Eat them first, the ugliest before the rest, and only then everything else.`
-            : `${frogProgress(view.today.frogs)}. ${view.today.frogs.every((frog) => frog.eaten) ? "The rest of the day is yours." : "Everything else waits until they're eaten."}`
+          today.length === 0
+            ? "What matters most today, and probably what you'd rather put off. Choose one frog, or as many as the day needs, and eat them before anything else."
+            : `${frogProgress(today)}. ${today.every((frog) => frog.eaten) ? "The rest of the day is yours." : today.length === 1 ? "Everything else waits until it's eaten." : "Everything else waits until they're eaten."}`
         }
         onChoose={() => setChoosing("today")}
       />
 
       <DayCard
         id="frog-tomorrow"
-        title={`Tomorrow's ${noun}`}
+        title={`Tomorrow's ${frogNoun(Math.max(1, view.tomorrow.frogs.length))}`}
         day={view.tomorrow}
-        count={view.count}
         canEat={false}
         line={
           view.atClose
-            ? `Closing the day asks for ${view.count === 1 ? "it" : "them"}, or choose now while today is still in your head.`
+            ? "Closing the day asks for them, or choose now while today is still in your head."
             : "Choose ahead if you know, or leave it for the morning."
         }
         onChoose={() => setChoosing("tomorrow")}
       />
 
       <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-label">
-        {view.count === 1 ? "One frog a day" : `${upper(countFrogs(view.count))} a day`}
-        {view.atClose ? ", chosen when you close the day." : ", chosen on the day."}
+        {view.atClose ? "Tomorrow's frogs are chosen when you close the day." : "Frogs are chosen on the day."}
         <Button asChild variant="link" size="sm" className="h-auto min-h-11 px-0">
           <Link href="/settings#frog">
             <Settings2 className="size-3.5" aria-hidden />
@@ -67,7 +63,7 @@ export function FrogPanel({ view }: { view: FrogView }) {
         </Button>
       </p>
 
-      <FrogChooser open={choosing !== null} onOpenChange={(open) => !open && setChoosing(null)} day={day} count={view.count} />
+      <FrogChooser open={choosing !== null} onOpenChange={(open) => !open && setChoosing(null)} day={day} />
     </div>
   );
 }
@@ -76,7 +72,6 @@ function DayCard({
   id,
   title,
   day,
-  count,
   canEat,
   line,
   onChoose,
@@ -84,7 +79,6 @@ function DayCard({
   id: string;
   title: string;
   day: FrogDay;
-  count: number;
   canEat: boolean;
   line: string;
   onChoose: () => void;
@@ -101,12 +95,10 @@ function DayCard({
           <p className="text-muted-foreground max-w-prose text-label">{line}</p>
         </div>
         <Button type="button" variant={day.frogs.length ? "outline" : "default"} onClick={onChoose} className="rounded-full">
-          {day.frogs.length ? "Change" : `Choose ${count === 1 ? "the frog" : "the frogs"}`}
+          {day.frogs.length ? "Change" : "Choose"}
         </Button>
       </div>
-      <FrogList day={day} count={count} canEat={canEat} onChoose={onChoose} />
+      <FrogList day={day} canEat={canEat} onChoose={onChoose} />
     </section>
   );
 }
-
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

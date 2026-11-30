@@ -14,7 +14,6 @@ import {
   todayLocal,
 } from "@/lib/dates";
 import { getYesterdayEndingSummary } from "@/lib/ending-summary-data";
-import { clampFrogCount } from "@/lib/frogs";
 import { getFrogDays } from "@/lib/frogs-data";
 import { getRenewingSoon } from "@/lib/subscriptions-data";
 import { getTodayView } from "@/lib/tasks";
@@ -81,7 +80,7 @@ export default async function TodayPage() {
       )}
 
       {/* The frogs before anything else (Eating the Frog, lib/frogs.ts). */}
-      <FrogsFirst day={frogDay} count={clampFrogCount(user.frogCount)} />
+      <FrogsFirst day={frogDay} />
 
       {/* One obvious quest, then the day's shape. Everything below is
           optional. The hero reads the calendar's blocks and the anchored

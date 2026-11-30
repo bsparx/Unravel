@@ -8,7 +8,6 @@ import {
   todayLocal,
 } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { clampFrogCount } from "@/lib/frogs";
 import { getFrogDays } from "@/lib/frogs-data";
 import {
   ENDING_SUMMARY_LOOKBACK_DAYS,
@@ -101,7 +100,6 @@ export default async function ClosePage({
     return (
       <StepFrogs
         day={day}
-        count={clampFrogCount(user.frogCount)}
         dateLabel={todayLabel}
         includeSummary={includeSummary}
         todayItems={todayRange?.items}

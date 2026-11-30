@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useExcludedItems } from "@/components/use-stats-selection";
 import type { CloseStep } from "@/lib/close-ritual";
-import { countFrogs } from "@/lib/frogs";
 import type { FrogDay } from "@/lib/frogs-data";
 import { incompleteTodayItems } from "@/lib/ending-summary";
 import {
@@ -95,7 +94,6 @@ function Shell({
  */
 export function StepFrogs({
   day,
-  count,
   dateLabel,
   includeSummary,
   todayItems,
@@ -103,7 +101,6 @@ export function StepFrogs({
   initialMissedNotes = [],
 }: {
   day: FrogDay;
-  count: number;
   dateLabel: string;
   includeSummary: boolean;
   /** Provided when Ending Summary is off so open habits are still visible on /close. */
@@ -136,12 +133,8 @@ export function StepFrogs({
       includeSummary={includeSummary}
       includeFrogs
       dateLabel={dateLabel}
-      title={count === 1 ? "What's tomorrow's frog?" : "What are tomorrow's frogs?"}
-      subtitle={
-        count === 1
-          ? "The one thing that matters most, and probably the one you'd rather put off. Decide it now, and tomorrow morning it'll be waiting."
-          : `Up to ${countFrogs(count)}, the ugliest first. Decide them now, and tomorrow morning they'll be waiting.`
-      }
+      title={chosen > 1 ? "What are tomorrow's frogs?" : "What's tomorrow's frog?"}
+      subtitle="What matters most, and probably what you'd rather put off: one frog, or as many as the day needs, the ugliest first. Decide now, and tomorrow morning they'll be waiting."
       aboveCard={
         openItems.length > 0 ? (
           <OpenHabitsCard
@@ -153,7 +146,7 @@ export function StepFrogs({
         ) : null
       }
     >
-      <FrogList day={day} count={count} canEat={false} onChoose={() => setChoosing(true)} />
+      <FrogList day={day} canEat={false} onChoose={() => setChoosing(true)} />
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <form action={nextFromFrogs}>
@@ -169,7 +162,7 @@ export function StepFrogs({
         )}
       </div>
 
-      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} count={count} />
+      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} />
     </Shell>
   );
 }

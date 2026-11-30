@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { CandidateGroup, FrogCandidate, FrogDay, FrogKind } from "@/lib/frogs-data";
-import { countFrogs, frogNoun, type FrogRef, type PracticeSection } from "@/lib/frogs";
+import { MAX_FROGS, countFrogs, frogNoun, placeOnPond, type FrogRef, type PracticeSection } from "@/lib/frogs";
 import { cn } from "@/lib/utils";
 
 /** One thing on a lily pad, chosen but not yet saved. */
@@ -34,6 +34,9 @@ type DragHandlers = {
 
 /** What's in the air while it's being dragged. */
 type Drag = { item: Picked; from: number | null; x: number; y: number; over: number | null };
+
+/** "Over the pond, but not over a pad": the end of the line. */
+const END = Number.MAX_SAFE_INTEGER;
 
 const SECTION_TINT: Record<PracticeSection, string> = {
   Mind: "bg-[color-mix(in_oklab,var(--garden-light)_35%,transparent)]",
@@ -76,11 +79,11 @@ const toRef = (item: Picked): FrogRef =>
       : { kind: "task", id: item.id };
 
 /**
- * The frog chooser: a pond of lily pads on one side, one for each frog the
- * day can hold, and everything that could be a frog on the other: the day's
- * habits, the practices you keep, to-dos due or overdue, any other to-do, or
- * a new one. Drag a thing onto a pad, or tap it and it lands on the next
- * free one. The first pad is the frog to eat first.
+ * The frog chooser: the pond on one side, everything that could be a frog on
+ * the other: the day's habits, the practices you keep, to-dos due or overdue,
+ * any other to-do, or a new one. Drag a thing onto the pond, or tap it and it
+ * lands on the next pad. There's always one pad free: a day holds as many
+ * frogs as you put on it, and the order of the pads is the order to eat them.
  *
  * Nothing is saved until "Set": the chooser hands the whole list over at
  * once, so closing it changes nothing.
@@ -89,12 +92,10 @@ export function FrogChooser({
   open,
   onOpenChange,
   day,
-  count,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   day: FrogDay;
-  count: number;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -105,14 +106,14 @@ export function FrogChooser({
         // search box would pop a phone keyboard over the pond.
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
-        {open && <ChooserBody day={day} count={count} onDone={() => onOpenChange(false)} />}
+        {open && <ChooserBody day={day} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDone: () => void }) {
-  const [picked, setPicked] = useState<Picked[]>(() => day.frogs.slice(0, count).map(toPicked));
+function ChooserBody({ day, onDone }: { day: FrogDay; onDone: () => void }) {
+  const [picked, setPicked] = useState<Picked[]>(() => day.frogs.map(toPicked));
   const [query, setQuery] = useState("");
   const [typed, setTyped] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -121,28 +122,20 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
 
   const dayWord = day.name.toLowerCase();
   const pickedKeys = useMemo(() => new Set(picked.map((item) => item.key)), [picked]);
-  const full = picked.length >= count;
+  const full = picked.length >= MAX_FROGS;
 
-  /** Put a thing on pad `at` (or the next free one): an empty pad takes it,
-   * a full pond swaps out the one it lands on. */
-  const place = (item: Picked, at: number | null, from: number | null = null) => {
-    setPicked((current) => {
-      const list = current.filter((other) => other.key !== item.key);
-      if (from !== null && at !== null) {
-        // A pad moved to another pad: the two swap places.
-        const moved = [...current];
-        const target = Math.min(at, current.length - 1);
-        [moved[from], moved[target]] = [moved[target], moved[from]];
-        return moved;
-      }
-      if (at === null || at >= list.length) {
-        return list.length < count ? [...list, item] : list;
-      }
-      if (list.length < count) return [...list.slice(0, at), item, ...list.slice(at)];
-      const replaced = [...list];
-      replaced[at] = item;
-      return replaced;
-    });
+  /**
+   * Put a thing on pad `at`, or on the end when `at` is null. Dropped on a
+   * taken pad, it goes in there and the pads below move down one; a pad
+   * dragged onto another moves to its place. Nothing is ever pushed off.
+   */
+  const place = (item: Picked, at: number | null) => setPicked((current) => placeOnPond(current, item, at));
+
+  /** Whether there's room on the pond for `item`, saying so when there isn't. */
+  const roomFor = (item: Picked) => {
+    if (!full || pickedKeys.has(item.key)) return true;
+    toast.message(`That's ${countFrogs(MAX_FROGS)}: the pond is full. Take one off first.`);
+    return false;
   };
 
   const remove = (key: string) => setPicked((current) => current.filter((item) => item.key !== key));
@@ -158,19 +151,24 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
   const addTyped = () => {
     const title = typed.trim();
     if (!title) return;
-    if (full) {
-      toast.message(`The pond holds ${countFrogs(count)}. Take one off first.`);
-      return;
-    }
-    place({ key: `new:${title}:${Date.now()}`, kind: "new", id: title, title, detail: `New to-do, due ${dayWord}`, section: null }, null);
+    const item: Picked = { key: `new:${title}:${Date.now()}`, kind: "new", id: title, title, detail: `New to-do, due ${dayWord}`, section: null };
+    if (!roomFor(item)) return;
+    place(item, null);
     setTyped("");
   };
 
   // ---- dragging: pointer events, so a finger works as well as a mouse ----
 
-  const padAt = (x: number, y: number): number | null => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-pad]");
-    return el ? Number(el.dataset.pad) : null;
+  /**
+   * The pad under the pointer. Anywhere else on the pond means "on the end"
+   * for a thing from the list, so a long pond needn't be scrolled to its
+   * free pad; a pad already on the pond only moves onto another pad.
+   */
+  const padAt = (x: number, y: number, from: number | null): number | null => {
+    const el = document.elementFromPoint(x, y);
+    const pad = el?.closest<HTMLElement>("[data-pad]");
+    if (pad) return Number(pad.dataset.pad);
+    return from === null && el?.closest("[data-pond]") ? END : null;
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>, item: Picked, from: number | null) => {
@@ -187,7 +185,7 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
       if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < 6) return;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    setDrag({ item: origin.item, from: origin.from, x: event.clientX, y: event.clientY, over: padAt(event.clientX, event.clientY) });
+    setDrag({ item: origin.item, from: origin.from, x: event.clientX, y: event.clientY, over: padAt(event.clientX, event.clientY, origin.from) });
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLElement>, onTap: () => void) => {
@@ -198,8 +196,8 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
       onTap();
       return;
     }
-    const over = padAt(event.clientX, event.clientY);
-    if (over !== null) place(drag.item, over, drag.from);
+    const over = padAt(event.clientX, event.clientY, drag.from);
+    if (over !== null && roomFor(drag.item)) place(drag.item, over);
     setDrag(null);
   };
 
@@ -254,18 +252,17 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
     <div className="flex max-h-[min(92dvh,760px)] flex-col max-sm:h-dvh max-sm:max-h-none">
       <div className="border-border/70 border-b px-5 pt-5 pb-4 pr-14 sm:px-7">
         <DialogTitle className="font-display text-heading leading-tight">
-          {count === 1 ? `${day.name}'s frog` : `${day.name}'s ${countFrogs(count)}`}
+          {day.name}&apos;s {frogNoun(Math.max(1, picked.length))}
         </DialogTitle>
         <DialogDescription className="text-muted-foreground mt-1 text-label">
-          {count === 1
-            ? "The one thing that matters most, and probably the one you'd rather put off. Drag it onto the lily pad, or tap it."
-            : "The things that matter most. Drag each onto a lily pad, or tap it. Eat the ugliest first, then the rest, then everything else."}
+          What matters most, and probably what you&apos;d rather put off. Drag as many onto the pond as the day needs, or tap
+          them. The top pad is eaten first, then the next, then everything else.
         </DialogDescription>
       </div>
 
       <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-2 md:overflow-hidden">
-        {/* The pond: one lily pad for each frog the day can hold. */}
-        <section aria-label={`${day.name}'s ${frogNoun(count)}`} className="frog-pond-panel relative isolate min-h-56 overflow-hidden px-5 py-5 sm:px-7 md:overflow-y-auto">
+        {/* The pond: a lily pad for each frog, and always one more. */}
+        <section data-pond aria-label={`${day.name}'s frogs`} className="frog-pond-panel relative isolate min-h-56 overflow-hidden px-5 py-5 sm:px-7 md:overflow-y-auto">
           {/* The pads float at the surface; under them, the pond is alive. */}
           <svg aria-hidden viewBox="0 0 400 180" preserveAspectRatio="xMidYMax slice" className="mind-scene pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-44 w-full opacity-90">
             <Weed x={28} y={184} h={120} phase={0.4} />
@@ -285,9 +282,10 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
             ))}
           </svg>
           <ol className="relative space-y-3">
-            {Array.from({ length: count }, (_, index) => {
+            {Array.from({ length: full ? picked.length : picked.length + 1 }, (_, index) => {
               const item = picked[index];
-              const over = drag?.over === index;
+              // The free pad also lights up for a drop anywhere else on the pond.
+              const over = drag !== null && (drag.over === index || (!item && drag.over === END));
               return (
                 <li key={item?.key ?? `empty-${index}`} data-pad={index}>
                   {item ? (
@@ -311,12 +309,12 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
                       <span className="min-w-0 flex-1">
                         <span className="line-clamp-2 block text-label leading-snug font-medium break-words">{item.title}</span>
                         <span className="text-muted-foreground block truncate text-micro">
-                          {index === 0 && count > 1 ? "Eat first · " : ""}
+                          {index === 0 && picked.length > 1 ? "Eat first · " : ""}
                           {item.detail ?? KIND_LABEL[item.kind]}
                         </span>
                       </span>
                       <span className="-mr-1 flex shrink-0 items-center">
-                        {count > 1 && (
+                        {picked.length > 1 && (
                           <>
                             <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move ${item.title} up`}>
                               <ArrowUp className="size-4" />
@@ -334,13 +332,15 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
                   ) : (
                     <div
                       className={cn(
-                        "flex min-h-16 items-center gap-3 rounded-[22px] border-2 border-dashed border-white/55 bg-white/10 px-4 text-white transition-[transform,background-color]",
+                        "flex items-center gap-3 rounded-[22px] border-2 border-dashed border-white/55 bg-white/10 px-4 text-white transition-[transform,background-color]",
+                        // The first pad asks for the frog; after that it's only room for more.
+                        picked.length === 0 ? "min-h-16" : "min-h-12 border-white/40 bg-white/5",
                         over && "scale-[1.02] border-white bg-white/25",
                       )}
                     >
                       <PadIcon className="h-7 w-auto shrink-0" />
                       <span className="text-label font-medium drop-shadow-[0_1px_1px_rgba(0,30,30,0.4)]">
-                        {drag ? "Drop it here" : index === 0 ? "Drag the frog here, or tap one" : "Room for another frog"}
+                        {drag ? "Drop it here" : index === 0 ? "Drag the frog here, or tap one" : "Room for another, if the day needs it"}
                       </span>
                     </div>
                   )}
@@ -350,8 +350,10 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
           </ol>
           <p className="relative mt-4 text-micro text-white/90 drop-shadow-[0_1px_1px_rgba(0,30,30,0.4)]">
             {picked.length === 0
-              ? `Nothing on the pads yet.`
-              : `${upper(countFrogs(picked.length))} on the pads${picked.length < count ? `, room for ${count - picked.length} more` : ""}.`}{" "}
+              ? "Nothing on the pond yet."
+              : picked.length === 1
+                ? "One frog on the pond."
+                : `${upper(countFrogs(picked.length))} on the pond, eaten top to bottom.`}{" "}
             A day counts once every frog on it is eaten.
           </p>
         </section>
@@ -412,8 +414,7 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
                   {section.items.map((candidate) => {
                     const activate = () => {
                       if (pickedKeys.has(candidate.key)) remove(candidate.key);
-                      else if (full) toast.message(`The pond holds ${countFrogs(count)}. Drag onto a pad to swap one out.`);
-                      else place(candidateToPicked(candidate), null);
+                      else if (roomFor(candidateToPicked(candidate))) place(candidateToPicked(candidate), null);
                     };
                     return (
                       <CandidateRow
@@ -436,13 +437,13 @@ function ChooserBody({ day, count, onDone }: { day: FrogDay; count: number; onDo
 
       <div className="border-border/70 bg-card flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3 sm:px-7">
         <p className="text-muted-foreground mr-auto text-micro tabular-nums">
-          {picked.length} of {count} chosen
+          {picked.length} chosen
         </p>
         <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
           Cancel
         </Button>
         <Button type="button" onClick={save} disabled={pending} className="min-w-28">
-          {pending ? "Setting…" : count > 1 ? "Set the frogs" : "Set the frog"}
+          {pending ? "Setting…" : picked.length === 0 && day.frogs.length > 0 ? "Clear the frogs" : picked.length > 1 ? "Set the frogs" : "Set the frog"}
         </Button>
       </div>
 

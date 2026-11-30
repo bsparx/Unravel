@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { addDays, parseLocalDate, todayLocal } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { MAX_FROGS, clampFrogCount, isFrogPractice, type FrogPractice } from "@/lib/frogs";
+import { MAX_FROGS, isFrogPractice, type FrogPractice } from "@/lib/frogs";
 import { getHabitBar, toggleHabitDone } from "@/lib/habit-progress";
 import { setOccurrenceStatus } from "@/lib/occurrences";
 import { cuid } from "@/lib/validation";
@@ -44,8 +44,8 @@ const setFrogsSchema = z.object({
 export type SetFrogsResult = { ok: true } | { ok: false; message: string };
 
 /**
- * A day's frogs, in the order to eat them. Replaces whatever the day held:
- * the chooser always sends the whole list. New to-dos typed into the chooser
+ * A day's frogs, in the order to eat them, as many as were put on the pond.
+ * Replaces whatever the day held: the chooser always sends the whole list. New to-dos typed into the chooser
  * are created here, due that day, so a frog is always something real.
  *
  * Only today and tomorrow can be chosen for: the night before, or on the day.
@@ -61,8 +61,7 @@ export async function setFrogs(input: z.input<typeof setFrogsSchema>): Promise<S
     return { ok: false, message: "Frogs are chosen for today or tomorrow." };
   }
 
-  const limit = clampFrogCount(user.frogCount);
-  const refs = parsed.data.frogs.slice(0, limit);
+  const refs = parsed.data.frogs;
 
   // Every task named has to be the caller's own, and still around.
   const taskIds = refs.flatMap((ref) => (ref.kind === "task" ? [ref.id] : []));

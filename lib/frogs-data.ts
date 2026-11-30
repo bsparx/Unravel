@@ -16,7 +16,6 @@ import { prisma } from "@/lib/db";
 import {
   FROG_PRACTICES,
   PRACTICE_INFO,
-  clampFrogCount,
   frogDayKept,
   frogKey,
   isFrogPractice,
@@ -85,8 +84,6 @@ export type FrogDay = {
 export type FrogView = {
   /** The pond: a stage more for every day each frog was eaten. */
   tending: Tending;
-  /** How many frogs a day holds (Settings). */
-  count: number;
   /** Whether the close of the day asks for tomorrow's frogs. */
   atClose: boolean;
   today: FrogDay;
@@ -414,7 +411,6 @@ export async function getFrogView(user: User): Promise<FrogView> {
   return {
     tending: pond.tending,
     dayNotes: pond.dayNotes,
-    count: clampFrogCount(user.frogCount),
     atClose: user.frogAtClose,
     today: todayDay,
     tomorrow: tomorrowDay,

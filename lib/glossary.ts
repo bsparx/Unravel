@@ -54,7 +54,7 @@ export const GLOSSARY = {
   },
   frog: {
     title: "Eating the frog",
-    what: "The thing that matters most today, and usually the one you'd rather put off. A frog can be a to-do, a habit, or a practice from Mind, Heart, Body or Skills; Settings says how many a day holds (one, unless you choose more). Choose them the night before when you close the day, or on the day itself.",
+    what: "The thing that matters most today, and usually the one you'd rather put off. A frog can be a to-do, a habit, or a practice from Mind, Heart, Body or Skills; a day holds as many as you drag onto its pond, eaten in that order. Choose them the night before when you close the day, or on the day itself.",
     why: "Eat it first and nothing worse can happen the rest of the day (Mark Twain, by way of Brian Tracy). Every day each frog is eaten, the pond on Skills grows: spawn, tadpoles, froglets, and at sixty a whole pond singing.",
   },
   close: {

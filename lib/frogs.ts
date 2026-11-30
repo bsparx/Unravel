@@ -4,9 +4,9 @@
  * From Brian Tracy's "Eat That Frog", after Mark Twain: if the first thing
  * you do each morning is eat a live frog, nothing worse can happen to you the
  * rest of the day. A frog is the thing that matters most, and usually the one
- * you'd rather put off. Settings says how many a day can hold (one by
- * default); with two, eat the uglier one first, then the other, and only then
- * everything else.
+ * you'd rather put off. A day holds as many as you put on the pond when you
+ * choose them, in that order: with two, eat the first, then the second, and
+ * only then everything else.
  *
  * A frog is a to-do, a habit, or a practice from Mind, Heart, Body or Skills.
  * Whether it's eaten is read from the thing itself, never stored: the to-do
@@ -24,16 +24,11 @@ import { BODY_TABS, type BodyTab } from "@/lib/body-tabs";
 import { HEART_TABS, type HeartTab } from "@/lib/heart-tabs";
 import { MIND_TABS, type MindTab } from "@/lib/mind-tabs";
 
-/** How many frogs a day can hold, as Settings offers it. */
-export const FROG_COUNTS = [1, 2, 3, 4, 5] as const;
-export const DEFAULT_FROG_COUNT = 1;
-export const MAX_FROGS = FROG_COUNTS[FROG_COUNTS.length - 1];
-
-/** A stored or submitted count, made one Settings offers. */
-export function clampFrogCount(value: number | null | undefined): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_FROG_COUNT;
-  return Math.max(1, Math.min(MAX_FROGS, Math.round(value)));
-}
+/**
+ * The most frogs one day can hold. Not a target: the chooser takes as many as
+ * you put on the pond, and stops here only so no request can carry hundreds.
+ */
+export const MAX_FROGS = 20;
 
 /** A practice that can be a frog: every scene but the pond itself. */
 export type FrogPractice = MindTab | HeartTab | BodyTab | "development";
@@ -81,12 +76,25 @@ export function frogKey(ref: { kind: "task"; id: string } | { kind: "practice"; 
   return `${ref.kind}:${ref.id}`;
 }
 
+/**
+ * The pond after a drop: `item` goes on pad `at` (the end when `at` is null
+ * or past the last pad), and the pads from there on move down one. A thing
+ * already on the pond moves rather than doubling up, and nothing is pushed
+ * off: a pond holding MAX_FROGS takes no new frog.
+ */
+export function placeOnPond<T extends { key: string }>(pond: readonly T[], item: T, at: number | null): T[] {
+  const rest = pond.filter((other) => other.key !== item.key);
+  if (rest.length >= MAX_FROGS) return [...pond];
+  const index = at === null ? rest.length : Math.max(0, Math.min(at, rest.length));
+  return [...rest.slice(0, index), item, ...rest.slice(index)];
+}
+
 /** Whether a day with these frogs counts: at least one, and every one eaten. */
 export function frogDayKept(frogs: readonly { eaten: boolean }[]): boolean {
   return frogs.length > 0 && frogs.every((frog) => frog.eaten);
 }
 
-const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five"];
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 /** "one frog", "two frogs". */
 export function countFrogs(n: number): string {

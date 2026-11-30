@@ -409,11 +409,9 @@ model User {
   // The Ubuntu desktop companion keeps its own fixed 14-day view.
   statsWindowDays Int @default(7)
 
-  // Eating the Frog (Skills). How many frogs a day can hold (1-5): the
-  // things that matter most, done before anything else. And whether the
-  // close of the day asks for tomorrow's frogs; off, they're chosen on the
-  // day itself.
-  frogCount   Int     @default(1)
+  // Eating the Frog (Skills): whether the close of the day asks for
+  // tomorrow's frogs; off, they're chosen on the day itself. How many a day
+  // holds isn't a setting: it's however many you put on the pond.
   frogAtClose Boolean @default(true)
 
   createdAt DateTime @default(now())

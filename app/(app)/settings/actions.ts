@@ -119,7 +119,6 @@ export async function updateSettings(
       bodyExercisesSceneEnabled: input.bodyExercisesSceneEnabled,
       bodyFastingSceneEnabled: input.bodyFastingSceneEnabled,
       endingSummaryEnabled: input.endingSummaryEnabled,
-      frogCount: input.frogCount,
       frogAtClose: input.frogAtClose,
       statsWindowDays: input.statsWindowDays,
       fastKind: input.fastKind,

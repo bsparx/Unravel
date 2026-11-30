@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { parseLocalDate } from "@/lib/dates";
-import { clampFrogCount } from "@/lib/frogs";
+import { MAX_FROGS } from "@/lib/frogs";
 import type { User } from "@/lib/generated/prisma/client";
 import { parseQuickAdd } from "@/lib/quick-parse";
 import { stepCreateRows } from "@/lib/step-sync";
@@ -27,7 +27,7 @@ function revalidateFocus() {
 
 /**
  * Make a task one of the day's frogs (lib/frogs.ts): the next one in line, or,
- * when the day already holds as many as Settings allows, in place of the last.
+ * on a day already holding the most a pond can, in place of the last.
  */
 async function addTaskFrog(user: User, date: Date, taskId: string): Promise<void> {
   const rows = await prisma.frog.findMany({
@@ -37,7 +37,7 @@ async function addTaskFrog(user: User, date: Date, taskId: string): Promise<void
   });
   if (rows.some((row) => row.taskId === taskId)) return;
   const last = rows.at(-1);
-  if (last && rows.length >= clampFrogCount(user.frogCount)) {
+  if (last && rows.length >= MAX_FROGS) {
     await prisma.frog.update({ where: { id: last.id }, data: { taskId, practice: null } });
     return;
   }

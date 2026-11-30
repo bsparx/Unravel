@@ -16,18 +16,16 @@ import { cn } from "@/lib/utils";
  * practice is eaten by doing it, so it links to its tab instead. Tomorrow's
  * list is only a plan, so nothing ticks.
  *
- * `onChoose` opens the chooser, from an empty place in the list.
+ * `onChoose` opens the chooser, from the empty list.
  */
 export function FrogList({
   day,
-  count,
   canEat,
   onChoose,
   compact = false,
   className,
 }: {
   day: FrogDay;
-  count: number;
   canEat: boolean;
   onChoose?: () => void;
   /** Leave out the first steps: the card above already shows the one that matters. */
@@ -49,8 +47,6 @@ export function FrogList({
       else if (!frog.eaten) toast.success(frogs.every((other) => other.key === frog.key || other.eaten) ? "Every frog eaten. The pond grows." : "Frog eaten.");
     });
   };
-
-  const empty = Math.max(0, count - frogs.length);
 
   return (
     <ol className={cn("space-y-2", className)}>
@@ -93,7 +89,7 @@ export function FrogList({
               {frog.eaten && <span className="sr-only"> (eaten)</span>}
             </p>
             <p className="text-muted-foreground text-micro">
-              {count > 1 && index === 0 && !frog.eaten ? "Eat first · " : ""}
+              {frogs.length > 1 && index === 0 && !frog.eaten ? "Eat first · " : ""}
               {frog.detail}
             </p>
             {!frog.eaten && frog.firstStep && canEat && !compact && (
@@ -116,8 +112,8 @@ export function FrogList({
         </li>
       ))}
 
-      {Array.from({ length: empty }, (_, index) => (
-        <li key={`empty-${index}`}>
+      {frogs.length === 0 && (
+        <li>
           <button
             type="button"
             onClick={onChoose}
@@ -125,10 +121,10 @@ export function FrogList({
             className="border-border hover:border-primary/50 hover:bg-accent/25 focus-visible:ring-ring text-muted-foreground flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 border-dashed px-3 text-left text-label transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <Frog className="h-7 w-auto shrink-0 opacity-50" />
-            {frogs.length === 0 && index === 0 ? `Choose ${day.name.toLowerCase()}'s ${count === 1 ? "frog" : "frogs"}` : "Room for another frog"}
+            Choose {day.name.toLowerCase()}&apos;s frog
           </button>
         </li>
-      ))}
+      )}
     </ol>
   );
 }

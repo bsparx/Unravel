@@ -39,21 +39,15 @@ export function MorningPass({
   dateISO,
   projects,
   day,
-  count = 1,
 }: {
   options: PassOption[];
   dateISO: string;
   projects: { id: string; name: string }[];
   /** Today, for the full chooser: habits and practices as well as to-dos. */
   day: FrogDay;
-  /** How many frogs the day holds (Settings). */
-  count?: number;
 }) {
-  const heading = count === 1 ? "What's the frog?" : "What are today's frogs?";
-  const hint =
-    count === 1
-      ? "The one you're avoiding. Everything else can wait."
-      : "The ones you're avoiding, the ugliest first. Everything else can wait.";
+  const heading = "What's the frog?";
+  const hint = "The one you're avoiding, or a few, the ugliest first. Everything else can wait.";
   const [choosing, setChoosing] = useState(false);
   const [state, formAction, pending] = useActionState(
     selectOneThing,
@@ -118,9 +112,9 @@ export function MorningPass({
           them onto a lily pad. The short list below is the quick way. */}
       <Button type="button" size="lg" className="mt-6 rounded-full" onClick={() => setChoosing(true)}>
         <Sparkles className="size-4" aria-hidden />
-        {count === 1 ? "Choose the frog" : "Choose the frogs"}
+        Choose the frog
       </Button>
-      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} count={count} />
+      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} />
 
       {options.length > 0 && (
         <ul className="mt-8 space-y-1.5">

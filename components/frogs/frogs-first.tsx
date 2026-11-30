@@ -17,11 +17,11 @@ import { cn } from "@/lib/utils";
  * Once they're all eaten it shrinks to a line, and the rest of the day is
  * the rest of the day. With none chosen it's only a quiet way to choose.
  */
-export function FrogsFirst({ day, count, className }: { day: FrogDay; count: number; className?: string }) {
+export function FrogsFirst({ day, className }: { day: FrogDay; className?: string }) {
   const [choosing, setChoosing] = useState(false);
   const { frogs } = day;
   const allEaten = frogs.length > 0 && frogs.every((frog) => frog.eaten);
-  const noun = frogNoun(count);
+  const noun = frogNoun(Math.max(1, frogs.length));
 
   return (
     <section aria-label={`Today's ${noun}`} className={cn("mb-6", className)}>
@@ -32,7 +32,7 @@ export function FrogsFirst({ day, count, className }: { day: FrogDay; count: num
           className="border-border hover:border-primary/50 hover:bg-accent/25 focus-visible:ring-ring text-muted-foreground flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 border-dashed px-4 text-left text-label transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           <Frog className="h-7 w-auto shrink-0 opacity-60" />
-          {count === 1 ? "No frog chosen for today. Choose the one thing that matters most." : "No frogs chosen for today. Choose the things that matter most."}
+          No frog chosen for today. Choose what matters most.
         </button>
       ) : allEaten ? (
         <p className="text-accent-foreground flex min-h-11 items-center gap-2 px-1 text-label">
@@ -43,7 +43,7 @@ export function FrogsFirst({ day, count, className }: { day: FrogDay; count: num
         <div className="bg-card rounded-2xl border border-[var(--card-edge)] p-4 shadow-[var(--card-shadow)] sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display flex items-center gap-1 text-title">
-              {count === 1 ? "The frog first" : "Frogs first"}
+              {frogs.length === 1 ? "The frog first" : "Frogs first"}
               <InfoTip term="frog" />
             </h2>
             <span className="text-muted-foreground flex items-center gap-1 text-micro">
@@ -53,10 +53,10 @@ export function FrogsFirst({ day, count, className }: { day: FrogDay; count: num
               </Button>
             </span>
           </div>
-          <FrogList day={day} count={Math.max(frogs.length, 1)} canEat />
+          <FrogList day={day} canEat />
         </div>
       )}
-      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} count={count} />
+      <FrogChooser open={choosing} onOpenChange={setChoosing} day={day} />
     </section>
   );
 }

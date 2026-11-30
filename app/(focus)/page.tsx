@@ -10,7 +10,6 @@ import { formatFullDate, minuteOfDayLocal, toISODate, todayLocal } from "@/lib/d
 import { prisma } from "@/lib/db";
 import { formatMinutes } from "@/lib/dates";
 import { getYesterdayEndingSummary } from "@/lib/ending-summary-data";
-import { clampFrogCount } from "@/lib/frogs";
 import { getFrogDays } from "@/lib/frogs-data";
 import { getProjects } from "@/lib/tasks";
 
@@ -31,7 +30,6 @@ export default async function HomePage() {
 
   const today = todayLocal(user.timezone);
   const dateISO = toISODate(today);
-  const count = clampFrogCount(user.frogCount);
   const [[frogDay], yesterdaySummary] = await Promise.all([
     getFrogDays(user, [today]),
     getYesterdayEndingSummary(user),
@@ -60,14 +58,13 @@ export default async function HomePage() {
       {/* One frosted panel, so the choice has a place to land on the field. */}
       <section className="bg-card animate-rise rounded-[28px] border border-[var(--card-edge)] px-5 pt-4 pb-6 shadow-[var(--card-shadow)] [animation-delay:60ms] sm:px-8 sm:pb-8">
         {chosen ? (
-          <FrogsCard day={frogDay} count={count} />
+          <FrogsCard day={frogDay} />
         ) : (
           <MorningPass
             options={options}
             dateISO={dateISO}
             projects={projects}
             day={frogDay}
-            count={count}
           />
         )}
       </section>
