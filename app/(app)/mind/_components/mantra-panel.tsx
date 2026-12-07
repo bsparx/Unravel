@@ -83,9 +83,9 @@ export function MantraPanel({
                   <span className="font-display block text-lg leading-relaxed text-[var(--mantra-ink)] sm:text-[1.2rem]">
                     {item.text}
                   </span>
-                  {item.custom && (
-                    <span className="mt-1 inline-block text-[11px] tracking-wide text-[var(--mantra-ink-muted)] uppercase">
-                      Your own
+                  {(item.ref || item.custom) && (
+                    <span className="mt-1 inline-block text-xs text-[var(--mantra-ink-muted)]">
+                      {item.ref ?? "Your own"}
                     </span>
                   )}
                 </span>

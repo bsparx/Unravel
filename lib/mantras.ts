@@ -15,12 +15,14 @@ import { MANTRA_MAX_ITEMS } from "./mantra-limits";
 
 export { MANTRA_MAX_ITEMS, MANTRA_TEXT_MAX, MANTRA_TEXT_MIN } from "./mantra-limits";
 
-export type MantraGroup = "behind" | "heavy" | "worth" | "steady" | "trust";
+export type MantraGroup = "behind" | "heavy" | "worth" | "steady" | "trust" | "quran" | "hadith";
 
 export type SharedMantra = {
   id: string;
   group: MantraGroup;
   text: string;
+  /** Surah & ayah or Sahih collection & number, for Quran and Hadith entries. */
+  ref?: string;
 };
 
 export const MANTRA_GROUPS: readonly { id: MantraGroup; title: string; shortTitle: string }[] = [
@@ -29,6 +31,8 @@ export const MANTRA_GROUPS: readonly { id: MantraGroup; title: string; shortTitl
   { id: "worth", title: "Quiet self-worth", shortTitle: "Self-worth" },
   { id: "steady", title: "Steadiness & focus", shortTitle: "Steadiness" },
   { id: "trust", title: "Trust & patience", shortTitle: "Trust" },
+  { id: "quran", title: "From the Quran", shortTitle: "Quran" },
+  { id: "hadith", title: "From Sahih Hadith", shortTitle: "Sahih Hadith" },
 ];
 
 export const MANTRAS: readonly SharedMantra[] = [
@@ -176,6 +180,100 @@ export const MANTRAS: readonly SharedMantra[] = [
     group: "trust",
     text: "I am asked to make the effort, not to carry the weight of every outcome alone.",
   },
+
+  // ---------------------------------------------------------------- From the Quran (Saheeh International)
+  {
+    id: "quran-sharh",
+    group: "quran",
+    ref: "Ash-Sharh 94:5–6",
+    text: "For indeed, with hardship will be ease. Indeed, with hardship will be ease.",
+  },
+  {
+    id: "quran-baqarah-capacity",
+    group: "quran",
+    ref: "Al-Baqarah 2:286",
+    text: "Allah does not charge a soul except with that within its capacity.",
+  },
+  {
+    id: "quran-duha",
+    group: "quran",
+    ref: "Ad-Duha 93:3–4",
+    text: "Your Lord has not taken leave of you, nor has He detested you. And the Hereafter is better for you than the first.",
+  },
+  {
+    id: "quran-zumar-mercy",
+    group: "quran",
+    ref: "Az-Zumar 39:53",
+    text: "Do not despair of the mercy of Allah. Indeed, Allah forgives all sins. Indeed, it is He who is the Forgiving, the Merciful.",
+  },
+  {
+    id: "quran-talaq-rely",
+    group: "quran",
+    ref: "At-Talaq 65:3",
+    text: "And whoever relies upon Allah, then He is sufficient for him. Indeed, Allah will accomplish His purpose.",
+  },
+  {
+    id: "quran-baqarah-near",
+    group: "quran",
+    ref: "Al-Baqarah 2:186",
+    text: "Indeed I am near. I respond to the invocation of the supplicant when he calls upon Me.",
+  },
+  {
+    id: "quran-rad-hearts",
+    group: "quran",
+    ref: "Ar-Ra'd 13:28",
+    text: "Unquestionably, by the remembrance of Allah hearts are assured.",
+  },
+  {
+    id: "quran-yusuf-relief",
+    group: "quran",
+    ref: "Yusuf 12:87",
+    text: "Despair not of relief from Allah.",
+  },
+
+  // ---------------------------------------------------------------- From Sahih Hadith (Bukhari & Muslim)
+  {
+    id: "hadith-think-of-me",
+    group: "hadith",
+    ref: "Sahih al-Bukhari 7405 · Sahih Muslim 2675",
+    text: "I am as My servant thinks of Me, and I am with him when he remembers Me.",
+  },
+  {
+    id: "hadith-walk-towards",
+    group: "hadith",
+    ref: "Sahih al-Bukhari 7405 · Sahih Muslim 2675",
+    text: "If he draws near to Me by a handspan, I draw near to him by an arm's length; and if he walks towards Me, I rush towards him.",
+  },
+  {
+    id: "hadith-mercy-wrath",
+    group: "hadith",
+    ref: "Sahih al-Bukhari 3194 · Sahih Muslim 2751",
+    text: "Verily, My mercy prevails over My wrath.",
+  },
+  {
+    id: "hadith-consistent-deeds",
+    group: "hadith",
+    ref: "Sahih al-Bukhari 6465 · Sahih Muslim 782",
+    text: "The acts most pleasing to Allah are those which are done continuously, even if they are small.",
+  },
+  {
+    id: "hadith-sorrow-expiates",
+    group: "hadith",
+    ref: "Sahih al-Bukhari 5641–5642",
+    text: "No fatigue, nor disease, nor sorrow, nor sadness befalls a Muslim, even the prick of a thorn, except that Allah expiates some of his sins by it.",
+  },
+  {
+    id: "hadith-seek-help",
+    group: "hadith",
+    ref: "Sahih Muslim 2664",
+    text: "Cherish that which gives you benefit, seek help from Allah, and do not lose heart.",
+  },
+  {
+    id: "hadith-affair-believer",
+    group: "hadith",
+    ref: "Sahih Muslim 2999",
+    text: "There is good in every affair of the believer: if delight comes, he thanks Allah; if trouble comes, he shows patience, and both are good for him.",
+  },
 ];
 
 const BY_ID = new Map<string, SharedMantra>(MANTRAS.map((item) => [item.id, item]));
@@ -201,6 +299,7 @@ export type MantraItem = {
   text: string;
   custom: boolean;
   group?: MantraGroup;
+  ref?: string;
 };
 
 /**
@@ -232,6 +331,7 @@ export function mantraMatchesQuery(item: SharedMantra, query: string): boolean {
   if (!needle) return true;
   return (
     item.text.toLowerCase().includes(needle) ||
+    (item.ref?.toLowerCase().includes(needle) ?? false) ||
     (GROUP_TITLE.get(item.group)?.includes(needle) ?? false)
   );
 }

@@ -5975,6 +5975,13 @@ check("mantra set cleans unknown ids, deduplicates, enforces max 5, and falls ba
   assert.ok(MIND_TABS.includes("mantra"));
   assert.ok(mantraMatchesQuery(findMantra("not-behind")!, "timeline"));
   assert.ok(mantraMatchesQuery(findMantra("weather-not-verdict")!, "dark"));
+  const quranMantras = MANTRAS.filter((m) => m.group === "quran");
+  const hadithMantras = MANTRAS.filter((m) => m.group === "hadith");
+  assert.ok(quranMantras.length >= 6);
+  assert.ok(hadithMantras.length >= 6);
+  assert.ok([...quranMantras, ...hadithMantras].every((m) => Boolean(m.ref)));
+  assert.ok(mantraMatchesQuery(findMantra("quran-sharh")!, "94:5"));
+  assert.ok(mantraMatchesQuery(findMantra("hadith-think-of-me")!, "bukhari"));
 });
 
 check("mantra typing evaluation is forgiving on case and smart punctuation, strict on spelling", () => {

@@ -242,13 +242,17 @@ export function MantraSession({
                   : "Carry these words with you into the day."}
               </p>
 
-              <ul className="mt-8 w-full space-y-2.5 border-y border-[var(--mantra-line)] py-5 text-left">
+              <ul className="mt-8 w-full space-y-3 border-y border-[var(--mantra-line)] py-5 text-left">
                 {items.map((item) => (
-                  <li
-                    key={item.key}
-                    className="font-display text-center text-base leading-relaxed text-[var(--mantra-ink)]/80 italic sm:text-lg"
-                  >
-                    {item.text}
+                  <li key={item.key} className="text-center">
+                    <p className="font-display text-base leading-relaxed text-[var(--mantra-ink)]/85 italic sm:text-lg">
+                      {item.text}
+                    </p>
+                    {item.ref && (
+                      <p className="mt-0.5 text-xs tracking-wide text-[var(--mantra-ink-muted)]">
+                        {item.ref}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -292,9 +296,15 @@ export function MantraSession({
               key={current.key}
               className="animate-rise relative mx-auto flex w-full max-w-3xl flex-col items-center text-center"
             >
-              {items.length > 1 && (
-                <p className="mb-7 font-mono text-xs tracking-[0.2em] text-[var(--mantra-ink-muted)] uppercase tabular-nums sm:mb-9">
-                  {index + 1} / {items.length}
+              {(items.length > 1 || current.ref) && (
+                <p className="mb-7 flex flex-wrap items-center justify-center gap-2 text-xs tracking-[0.14em] text-[var(--mantra-ink-muted)] sm:mb-9">
+                  {items.length > 1 && (
+                    <span className="font-mono uppercase tabular-nums">
+                      {index + 1} / {items.length}
+                    </span>
+                  )}
+                  {items.length > 1 && current.ref && <span aria-hidden>·</span>}
+                  {current.ref && <span>{current.ref}</span>}
                 </p>
               )}
 

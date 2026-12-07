@@ -41,7 +41,9 @@ function resolveItems(set: readonly string[], customs: readonly CustomMantraRow[
       return row ? [{ key, text: row.text, custom: true }] : [];
     }
     const found = findMantra(key);
-    return found ? [{ key: found.id, text: found.text, custom: false, group: found.group }] : [];
+    return found
+      ? [{ key: found.id, text: found.text, custom: false, group: found.group, ref: found.ref }]
+      : [];
   });
 }
 

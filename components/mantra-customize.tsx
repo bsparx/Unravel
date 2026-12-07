@@ -62,7 +62,7 @@ export function MantraCustomize({
     const found = findMantra(key);
     return {
       text: found?.text ?? key,
-      tag: found ? (groupTitle.get(found.group) ?? "Shared") : "Shared",
+      tag: found?.ref ?? (found ? (groupTitle.get(found.group) ?? "Shared") : "Shared"),
     };
   };
 
@@ -246,7 +246,7 @@ export function MantraCustomize({
                   type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search mantras or themes…"
+                  placeholder="Search mantras, themes, surahs or hadith…"
                   aria-label="Search mantras"
                   className="min-h-11 rounded-xl pl-10 pr-9"
                 />
@@ -329,9 +329,14 @@ export function MantraCustomize({
                                   : "border-border/70 bg-card hover:border-border",
                               )}
                             >
-                              <p className="font-display min-w-0 flex-1 text-[16px] leading-relaxed">
-                                {item.text}
-                              </p>
+                              <div className="min-w-0 flex-1">
+                                <p className="font-display text-[16px] leading-relaxed">
+                                  {item.text}
+                                </p>
+                                {item.ref && (
+                                  <p className="text-muted-foreground mt-1 text-micro">{item.ref}</p>
+                                )}
+                              </div>
                               <Button
                                 type="button"
                                 size="sm"
