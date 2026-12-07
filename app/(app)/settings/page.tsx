@@ -83,6 +83,7 @@ export default async function SettingsPage() {
           mindMeditationEnabled: user.mindMeditationEnabled,
           mindReadingEnabled: user.mindReadingEnabled,
           mindBrainDumpEnabled: user.mindBrainDumpEnabled,
+          mindMantraEnabled: user.mindMantraEnabled,
           heartRecitationEnabled: user.heartRecitationEnabled,
           gratitudeTemplate: templateOrDefault("gratitude", user.gratitudeTemplate).id,
           gratitudeCount: clampCount(user.gratitudeCount),

@@ -55,6 +55,7 @@ export type SettingsValues = {
   mindMeditationEnabled: boolean;
   mindReadingEnabled: boolean;
   mindBrainDumpEnabled: boolean;
+  mindMantraEnabled: boolean;
   heartRecitationEnabled: boolean;
   gratitudeTemplate: string;
   gratitudeCount: number;
@@ -274,7 +275,7 @@ export function SettingsForm({
             </h2>
             <p className="text-muted-foreground text-label">
               Choose which practices appear on the Mind page: all of them, some,
-              or none. With all five off, Mind leaves the sidebar. Nothing you
+              or none. With all six off, Mind leaves the sidebar. Nothing you
               have written is deleted when a practice is switched off.
             </p>
           </div>
@@ -313,6 +314,12 @@ export function SettingsForm({
               hint="For a gloomy thought after a setback: write it down and argue back."
               defaultChecked={values.mindDisputationEnabled}
               extra={<ResearchLink guide="disputations" />}
+            />
+            <CheckboxField
+              id="mindMantraEnabled"
+              label="Mantra"
+              hint="Up to five grounding sentences you choose beforehand and type out slowly. Opens quietly once when you open the app and haven't done them yet."
+              defaultChecked={values.mindMantraEnabled}
             />
           </div>
         </section>

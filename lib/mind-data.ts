@@ -11,6 +11,7 @@ import {
   type MeditationOptions,
 } from "@/lib/meditations";
 import { getReading, type ReadingView } from "@/lib/reading-data";
+import { getMantraView, type MantraView } from "@/lib/mantra-data";
 import { STRIP_DAYS, historySince, tend, type Tending } from "@/lib/tending";
 
 /** How far back the journal on each daily tab reaches. */
@@ -80,6 +81,7 @@ export type MindEnabled = {
   reading: boolean;
   wishes: boolean;
   disputations: boolean;
+  mantra: boolean;
 };
 
 export type MindView = {
@@ -90,6 +92,7 @@ export type MindView = {
   meditation: MeditationView;
   reading: ReadingView;
   braindump: BrainDumpView;
+  mantra: MantraView;
   /** The summit: kept by the days a wish was rehearsed. */
   wishTending: Tending;
   /** Wishes rehearsed today. */
@@ -105,6 +108,7 @@ export function mindEnabled(user: User): MindEnabled {
     braindump: user.mindBrainDumpEnabled,
     meditate: user.mindMeditationEnabled,
     reading: user.mindReadingEnabled,
+    mantra: user.mindMantraEnabled,
   };
 }
 
@@ -141,6 +145,7 @@ export async function getMind(user: User): Promise<MindView> {
     dumps,
     dumpDays,
     sitDays,
+    mantra,
   ] = await Promise.all([
     prisma.wish.findMany({
       where: { userId: user.id },
@@ -186,6 +191,7 @@ export async function getMind(user: User): Promise<MindView> {
       where: { userId: user.id, seconds: { gt: 0 } },
       select: { startedAt: true },
     }),
+    getMantraView(user),
   ]);
 
   // `date` is a calendar day stored at UTC midnight, so it's labelled in UTC.
@@ -337,6 +343,7 @@ export async function getMind(user: User): Promise<MindView> {
   return {
     enabled: mindEnabled(user),
     braindump,
+    mantra,
     wishTending: tend(historySince(todayISO, rehearsedDays, (date) => dayLabel.format(date))),
     rehearsedToday: rehearsals.filter((row) => toISODate(row.date) === todayISO).map((row) => row.wishId),
     disputationTending: tend(historySince(todayISO, disputedDays, (date) => dayLabel.format(date))),

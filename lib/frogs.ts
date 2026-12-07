@@ -57,6 +57,7 @@ export const PRACTICE_INFO: Record<FrogPractice, { label: string; section: Pract
   reading: { label: "Reading", section: "Mind", href: "/mind?tab=reading" },
   wishes: { label: "Rehearse a wish", section: "Mind", href: "/mind?tab=wishes" },
   disputations: { label: "Dispute a thought", section: "Mind", href: "/mind?tab=disputations" },
+  mantra: { label: "Mantra", section: "Mind", href: "/mind?tab=mantra" },
   exercises: { label: "Exercises", section: "Body", href: "/body?tab=exercises" },
   fasting: { label: "Fasting", section: "Body", href: "/body?tab=fasting" },
   development: { label: "Development", section: "Skills", href: "/skills?tab=development" },

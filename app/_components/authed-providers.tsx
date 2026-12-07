@@ -1,8 +1,10 @@
 import { DumpBox } from "@/components/dump-box";
+import { MantraGate } from "@/components/mantra-gate";
 import { MiniTimerBadge } from "@/components/mini-timer-badge";
 import { TimezoneSync } from "@/components/timezone-sync";
 import { TimerProvider } from "@/app/(app)/timer/_hooks/timer-provider";
 import { getActiveSession } from "@/app/(app)/timer/_lib/session-hydrate";
+import { getMantraPrompt } from "@/lib/mantra-data";
 import type { User } from "@/lib/generated/prisma/client";
 
 /**
@@ -30,7 +32,10 @@ export async function AuthedProviders({
   user: User;
   children: React.ReactNode;
 }) {
-  const active = await getActiveSession(user);
+  const [active, mantraPrompt] = await Promise.all([
+    getActiveSession(user),
+    getMantraPrompt(user),
+  ]);
 
   return (
     <TimerProvider
@@ -50,6 +55,7 @@ export async function AuthedProviders({
       {children}
       <MiniTimerBadge />
       <DumpBox />
+      <MantraGate prompt={mantraPrompt} />
       <TimezoneSync currentTimezone={user.timezone} />
     </TimerProvider>
   );

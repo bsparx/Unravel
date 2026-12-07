@@ -29,6 +29,7 @@ import { READING_DEFAULT_MINUTES } from "@/lib/reading";
 
 export const WOOP_SECONDS = 10 * 60;
 export const DISPUTATION_SECONDS = 10 * 60;
+export const MANTRA_SECONDS = 2 * 60;
 export const RECITATION_SECONDS = 5 * 60;
 /** Each of the five prayers, credited at five minutes. */
 export const PRAYER_SECONDS = 5 * 60;
@@ -48,6 +49,7 @@ export const MIND_TIME_HINTS: Record<MindTab, string> = {
   reading: "Logged / 10m",
   wishes: "10m",
   disputations: "10m",
+  mantra: "2m",
 };
 
 export const HEART_TIME_HINTS: Record<HeartTab, string> = {
@@ -81,6 +83,11 @@ export function prayerPracticeSeconds(prayed: number): number {
 /** Daily recitation: 5 minutes static on any day the set was completed. */
 export function recitationPracticeSeconds(completed: boolean): number {
   return completed ? RECITATION_SECONDS : 0;
+}
+
+/** Daily mantra: 2 minutes static on any day the set was typed out. */
+export function mantraPracticeSeconds(completed: boolean): number {
+  return completed ? MANTRA_SECONDS : 0;
 }
 
 export type JournalPracticeDuration = {

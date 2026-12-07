@@ -264,6 +264,7 @@ export const MIND_PRACTICE_LABELS: Record<MindTab, string> = {
   reading: "Reading",
   wishes: "WOOP",
   disputations: "Disputation",
+  mantra: "Mantra",
 };
 
 export const HEART_PRACTICE_LABELS: Record<HeartTab, string> = {

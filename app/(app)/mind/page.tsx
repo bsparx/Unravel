@@ -53,7 +53,7 @@ export default async function MindPage({ searchParams }: PageProps<"/mind">) {
         <div className="border-border mx-auto max-w-md rounded-2xl border border-dashed px-6 py-14 text-center">
           <p className="font-display text-2xl">Mind is switched off</p>
           <p className="text-muted-foreground mt-2 text-body">
-            Brain dump, meditation, reading, wishes and disputations can each be turned on in Settings, in any mix.
+            Brain dump, meditation, reading, wishes, disputations and mantra can each be turned on in Settings, in any mix.
           </p>
           <Button asChild className="mt-6 rounded-full">
             <Link href="/settings#mind">
@@ -75,10 +75,16 @@ function intro(enabled: MindEnabled): string {
   const other = [
     enabled.wishes && "wishes you plan for",
     enabled.disputations && "the thoughts you argue back",
+    enabled.mantra && "the mantras you type to ground your day",
   ].filter(Boolean) as string[];
 
-  const second = other.length
-    ? `${other.join(", and ")}.`.replace(/^./, (c) => c.toUpperCase())
-    : "";
+  const second =
+    other.length === 0
+      ? ""
+      : `${
+          other.length === 1
+            ? other[0]
+            : `${other.slice(0, -1).join(", ")} and ${other.at(-1)}`
+        }.`.replace(/^./, (c) => c.toUpperCase());
   return [dump, sit, read, second].filter(Boolean).join(" ");
 }

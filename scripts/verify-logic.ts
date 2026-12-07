@@ -98,6 +98,7 @@ import { BalloonScene } from "@/components/scenes/balloon-scene";
 import { CourtyardScene } from "@/components/scenes/courtyard-scene";
 import { GroveScene } from "@/components/scenes/grove-scene";
 import { LibraryScene } from "@/components/scenes/library-scene";
+import { LighthouseScene } from "@/components/scenes/lighthouse-scene";
 import { OasisScene } from "@/components/scenes/oasis-scene";
 import { OrchardScene } from "@/components/scenes/orchard-scene";
 import { PondScene } from "@/components/scenes/pond-scene";
@@ -116,7 +117,24 @@ import {
   tend,
   type TendDay,
 } from "@/lib/tending";
-import { bookSchema, brainDumpSchema, meditationSessionSchema, readingLogSchema } from "@/lib/validation";
+import {
+  bookSchema,
+  brainDumpSchema,
+  customMantraSchema,
+  mantraSetSchema,
+  meditationSessionSchema,
+  readingLogSchema,
+} from "@/lib/validation";
+import {
+  CUSTOM_MANTRA_PREFIX,
+  DEFAULT_MANTRA_SET,
+  MANTRAS,
+  MANTRA_MAX_ITEMS,
+  evaluateMantraTyping,
+  findMantra,
+  mantraMatchesQuery,
+  readMantraSet,
+} from "@/lib/mantras";
 import { clock, dumpLines, isBedtime, suggestedKind, taskTitle, wordCount } from "@/lib/brain-dump";
 import {
   BOOK_COVER_KEYS,
@@ -4246,6 +4264,7 @@ check("every stage of every scene is drawn, and only once it's due", () => {
     reading: LibraryScene,
     wishes: SummitScene,
     disputations: RiverScene,
+    mantra: LighthouseScene,
     exercises: GroveScene,
     fasting: OrchardScene,
     development: StationScene,
@@ -4522,11 +4541,11 @@ check("gratitude and du'a moved to Heart; Mind keeps the other five", () => {
   assert.deepEqual([...HEART_TABS], ["prayer", "gratitude", "dua", "recitation"]);
   assert.ok(!(MIND_TABS as readonly string[]).includes("gratitude"));
   assert.ok(!(MIND_TABS as readonly string[]).includes("dua"));
-  assert.equal(MIND_TABS.length, 5);
+  assert.equal(MIND_TABS.length, 6);
   assert.deepEqual(enabledHeartTabs({ prayer: false, gratitude: false, dua: true, recitation: true }), ["dua", "recitation"]);
   assert.deepEqual(enabledHeartTabs({ prayer: true, gratitude: false, dua: false, recitation: false }), ["prayer"]);
-  // Every practice has its scene — Heart (4), Mind (5), Body (2) and Skills (2).
-  assert.equal(new Set(SCENE_KEYS).size, 13);
+  // Every practice has its scene — Heart (4), Mind (6), Body (2) and Skills (2).
+  assert.equal(new Set(SCENE_KEYS).size, 14);
   assert.equal(SCENES.recitation.stages[0].id, "spring");
   assert.equal(sceneCaption(SCENES.recitation, tend(days(kept(61)))).title, "The oasis is in full light.");
   assert.equal(sceneCaption(SCENES.recitation, tend(days("..............."))).line, "Recite today's set to bring a spring welling up.");
@@ -5920,6 +5939,74 @@ check("the pond keeps by the same rule: a missed frog day takes the newest stage
   assert.equal(sceneCaption(pond, tend(days("..............."))).line, "Eat your frog today to bring a clutch of frogspawn in the shallows.");
   assert.equal(sceneCaption(pond, tend(days(kept(61)))).title, "The whole pond is singing, and the giant lily is open.");
   assert.equal(tend(days("xxx.x")).level, 3, "three, one missed, then one more");
+});
+
+console.log("\nmantra — grounding sentences typed out");
+
+check("mantra set cleans unknown ids, deduplicates, enforces max 5, and falls back to starter set", () => {
+  const live = new Set(["cm12345678901234567890123"]);
+  assert.deepEqual(readMantraSet(null, live), [...DEFAULT_MANTRA_SET]);
+  assert.deepEqual(readMantraSet([], live), [...DEFAULT_MANTRA_SET]);
+  assert.deepEqual(
+    readMantraSet(
+      [
+        "not-behind",
+        "not-behind",
+        "does-not-exist",
+        `${CUSTOM_MANTRA_PREFIX}cm12345678901234567890123`,
+        `${CUSTOM_MANTRA_PREFIX}archived`,
+        "weather-not-verdict",
+        "tend-to-today",
+        "quiet-effort",
+        "still-capable",
+      ],
+      live,
+    ),
+    [
+      "not-behind",
+      `${CUSTOM_MANTRA_PREFIX}cm12345678901234567890123`,
+      "weather-not-verdict",
+      "tend-to-today",
+      "quiet-effort",
+    ],
+  );
+  assert.equal(MANTRA_MAX_ITEMS, 5);
+  assert.ok(MANTRAS.every((m) => findMantra(m.id)?.text === m.text));
+  assert.ok(MIND_TABS.includes("mantra"));
+  assert.ok(mantraMatchesQuery(findMantra("not-behind")!, "timeline"));
+  assert.ok(mantraMatchesQuery(findMantra("weather-not-verdict")!, "dark"));
+});
+
+check("mantra typing evaluation is forgiving on case and smart punctuation, strict on spelling", () => {
+  const target = "I'm not behind — my timeline is mine.";
+  const partial = evaluateMantraTyping(target, "i\u2019m not behind - my");
+  assert.equal(partial.allCorrectSoFar, true);
+  assert.equal(partial.completed, false);
+  assert.equal(partial.firstMismatchIndex, null);
+
+  const typo = evaluateMantraTyping(target, "i'm not behnid");
+  assert.equal(typo.allCorrectSoFar, false);
+  assert.equal(typo.completed, false);
+  assert.equal(typo.firstMismatchIndex, 11);
+
+  const done = evaluateMantraTyping(target, "i'm not behind - my timeline is mine.");
+  assert.equal(done.allCorrectSoFar, true);
+  assert.equal(done.completed, true);
+});
+
+check("mantra validation enforces 1..5 items and custom text bounds", () => {
+  assert.equal(mantraSetSchema.safeParse({ set: JSON.stringify(["not-behind"]) }).success, true);
+  assert.equal(mantraSetSchema.safeParse({ set: JSON.stringify([]) }).success, false);
+  assert.equal(
+    mantraSetSchema.safeParse({ set: JSON.stringify(["a", "b", "c", "d", "e", "f"]) }).success,
+    false,
+  );
+  assert.equal(customMantraSchema.safeParse({ text: "   " }).success, false);
+  assert.equal(customMantraSchema.safeParse({ text: "Ok" }).success, false);
+  assert.equal(
+    customMantraSchema.parse({ text: "  I can   start again today.  " }).text,
+    "I can start again today.",
+  );
 });
 
 console.log(`\n${passed} checks passed.\n`);

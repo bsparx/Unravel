@@ -23,6 +23,7 @@ import {
   brainDumpDaySeconds,
   disputationPracticeSeconds,
   journalPracticeDuration,
+  mantraPracticeSeconds,
   meditationPracticeSeconds,
   prayerPracticeSeconds,
   readingDayDuration,
@@ -93,6 +94,7 @@ export async function getStatsRange(
     wishRehearsals,
     disputations,
     disputationRevisits,
+    mantraLogs,
     journalEntries,
     recitationLogs,
     prayerChecks,
@@ -205,6 +207,13 @@ export async function getStatsRange(
 
     mind.disputations
       ? prisma.disputationRevisit.findMany({
+          where: { userId: user.id, date: { gte: from, lte: to } },
+          select: { date: true, createdAt: true },
+        })
+      : Promise.resolve([]),
+
+    mind.mantra
+      ? prisma.mantraLog.findMany({
           where: { userId: user.id, date: { gte: from, lte: to } },
           select: { date: true, createdAt: true },
         })
@@ -472,6 +481,12 @@ export async function getStatsRange(
     disputationByDay.set(iso, cur);
   }
 
+  const mantraByDay = new Map<string, Date | null>();
+  for (const row of mantraLogs) {
+    const iso = toISODate(row.date);
+    mantraByDay.set(iso, pickEarliest(mantraByDay.get(iso) ?? null, row.createdAt, iso));
+  }
+
   const gratitudeByDay = new Map<
     string,
     { firstAt: Date | null; label: string; seconds: number }
@@ -734,6 +749,13 @@ export async function getStatsRange(
           firstAt = entry.firstAt;
           practiceSeconds = disputationPracticeSeconds(entry.count);
           detail = entry.count > 1 ? `${entry.count} entries` : "Practiced";
+        }
+      } else if (tab === "mantra") {
+        if (mantraByDay.has(iso)) {
+          done = true;
+          firstAt = mantraByDay.get(iso) ?? null;
+          practiceSeconds = mantraPracticeSeconds(true);
+          detail = "Typed";
         }
       }
 

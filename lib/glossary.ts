@@ -69,8 +69,8 @@ export const GLOSSARY = {
   },
   mind: {
     title: "Mind",
-    what: "Up to five practices for the head, each switchable in Settings. A brain dump empties your head onto the page for a few minutes. Meditation is a timer for breathing, dhikr and stillness that grows a garden. Reading keeps the books you're reading and the notes each one gathers. WOOP turns a wish into a plan for the obstacle in you. ABCDE takes a gloomy thought after a setback and argues back.",
-    why: "Emptying your head, stilling it, feeding it, wanting well and thinking clearly about setbacks are all skills, and all get easier with a place to practise them.",
+    what: "Up to six practices for the head, each switchable in Settings. A brain dump empties your head onto the page for a few minutes. Meditation is a timer for breathing, dhikr and stillness that grows a garden. Reading keeps the books you're reading and the notes each one gathers. WOOP turns a wish into a plan for the obstacle in you. ABCDE takes a gloomy thought after a setback and argues back. Mantra greets you once on opening the app with up to five chosen sentences to type out slowly.",
+    why: "Emptying your head, stilling it, feeding it, wanting well, thinking clearly about setbacks and grounding yourself with honest words are all skills, and all get easier with a place to practise them.",
   },
   heart: {
     title: "Heart",
@@ -141,6 +141,11 @@ export const GLOSSARY = {
     title: "Brain dump",
     what: "Five or ten minutes of writing out whatever is in your head, unfiltered: tasks, worries, ideas, reminders. When the timer ends you can circle what's actionable and it goes on your task list; the rest folds away and opens tomorrow. Before bed, keep it to a short list for tomorrow.",
     why: "Your mind keeps rehearsing unfinished things so it won't forget them. Written down, they're stored, and it can let go. Naming a worry also takes some of its heat, and the more specific you are, the more fully it lets go.",
+  },
+  mantra: {
+    title: "Mantra",
+    what: "Up to five grounding sentences you choose beforehand — from the shared collection or written in your own words. Once a day when you open the app and haven't done them yet, they appear quietly for you to look at and type out.",
+    why: "Reading an encouraging sentence takes half a second and slips right past a tired mind. Typing it out letter by letter slows you down long enough for the words to land.",
   },
   meditation: {
     title: "Meditation",

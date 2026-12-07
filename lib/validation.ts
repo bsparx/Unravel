@@ -18,6 +18,7 @@ import { MONEY_COLOR_NAMES } from "@/lib/money-palette";
 import { parseMoneyToCents } from "@/lib/money";
 import { MAX_LOG } from "@/lib/habit-bar";
 import { COUNT_MAX, SET_MAX_ITEMS } from "@/lib/recitation-limits";
+import { MANTRA_MAX_ITEMS, MANTRA_TEXT_MAX, MANTRA_TEXT_MIN } from "@/lib/mantra-limits";
 import {
   MAX_INTERVALS,
   MAX_LOGGED_SECONDS,
@@ -626,6 +627,7 @@ export const settingsSchema = z.object({
   mindMeditationEnabled: z.coerce.boolean().default(true),
   mindReadingEnabled: z.coerce.boolean().default(true),
   mindBrainDumpEnabled: z.coerce.boolean().default(true),
+  mindMantraEnabled: z.coerce.boolean().default(true),
   heartRecitationEnabled: z.coerce.boolean().default(true),
   gratitudeTemplate: z
     .string()
@@ -984,6 +986,50 @@ export const customRecitationSchema = z
     message: "Write the words in at least one of Arabic, transliteration or translation.",
     path: ["arabic"],
   });
+
+// ---------------------------------------------------------------- mantra
+
+/** Longest a custom mantra sentence may be. */
+export const MANTRA_MAX = { text: MANTRA_TEXT_MAX } as const;
+
+/**
+ * The daily mantra set, as JSON in a form field: 1 to 5 keys, each a shared
+ * catalogue id or "custom:<id>". Ownership of custom ids is checked in the
+ * server action.
+ */
+export const mantraSetSchema = z.object({
+  set: z
+    .string()
+    .transform((raw, ctx) => {
+      try {
+        return JSON.parse(raw) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "That set didn't come through." });
+        return z.NEVER;
+      }
+    })
+    .pipe(
+      z
+        .array(z.string().min(1).max(80))
+        .min(1, "Keep at least one mantra in your set.")
+        .max(MANTRA_MAX_ITEMS, `Up to ${MANTRA_MAX_ITEMS} mantras at a time.`),
+    ),
+});
+
+/** A custom mantra sentence written by the user. */
+export const customMantraSchema = z.object({
+  id: cuid.optional(),
+  text: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\s+/g, " "))
+    .pipe(
+      z
+        .string()
+        .min(MANTRA_TEXT_MIN, "Write a full sentence or phrase.")
+        .max(MANTRA_TEXT_MAX, `Keep it under ${MANTRA_TEXT_MAX} characters so it stays easy to type.`),
+    ),
+});
 
 const lens = emptyToUndefined(
   z.string().trim().max(DISPUTATION_MAX.lens, "Keep it shorter than that."),

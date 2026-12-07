@@ -34,14 +34,8 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
       className={`${fontVariables} h-full antialiased`}
     >
-      <head>
-        {/* Must run before the first paint, or every fresh document flashes
-            cream paper at a dark-theme user. A Server Component, deliberately —
-            React never executes a script rendered on the client, which is what
-            it warns about when a client provider tries this. */}
-        <ThemeScript />
-      </head>
       <body className="flex min-h-full flex-col">
+        <ThemeScript />
         {/* Clerk 7 + Next 16: ClerkProvider goes inside <body>, not around <html>. */}
         <ClerkProvider>
           <TooltipProvider delayDuration={300}>{children}</TooltipProvider>

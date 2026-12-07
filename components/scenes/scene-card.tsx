@@ -13,6 +13,7 @@ import { BalloonScene } from "./balloon-scene";
 import { CourtyardScene } from "./courtyard-scene";
 import { GroveScene } from "./grove-scene";
 import { LibraryScene } from "./library-scene";
+import { LighthouseScene } from "./lighthouse-scene";
 import { OasisScene } from "./oasis-scene";
 import { OrchardScene } from "./orchard-scene";
 import { PondScene } from "./pond-scene";
@@ -33,6 +34,7 @@ export const SCENE_ART: Record<SceneKey, ComponentType<SceneProps>> = {
   reading: LibraryScene,
   wishes: SummitScene,
   disputations: RiverScene,
+  mantra: LighthouseScene,
   exercises: GroveScene,
   fasting: OrchardScene,
   development: StationScene,
@@ -50,6 +52,7 @@ const DAY_DOT: Record<SceneKey, string> = {
   reading: "bg-[var(--reading-dot)]",
   wishes: "bg-[var(--woop-wish)]",
   disputations: "bg-[var(--abcde-energization)]",
+  mantra: "bg-[var(--mantra-dot)]",
   exercises: "bg-[var(--grove-dot)]",
   fasting: "bg-[var(--orchard-dot)]",
   development: "bg-[var(--station-dot)]",

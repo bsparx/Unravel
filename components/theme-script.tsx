@@ -1,3 +1,8 @@
+"use client";
+
+import { useRef } from "react";
+import { useServerInsertedHTML } from "next/navigation";
+
 import {
   DARK_PALETTES,
   EVENING_ENDS_AT,
@@ -7,27 +12,8 @@ import {
   THEME_ATTR,
   THEME_STORAGE_KEY,
 } from "@/lib/theme";
-/**
- * The before-paint theme script.
- *
- * A **Server Component**, deliberately. This has to run before the browser
- * paints anything, or a dark-theme user gets a full frame of cream paper on
- * every navigation to a fresh document — and the only way to get code to run
- * that early is a synchronous inline `<script>` in the server-rendered HTML.
- *
- * Rendering a `<script>` from a Client Component is what React 19 warns about,
- * and it's the reason this isn't `next-themes`: a script React renders on the
- * client is never executed. Here it's server-rendered, which is the documented
- * pattern and carries no warning.
- *
- * It is intentionally dependency-free and stringified: it runs before any
- * bundle has loaded, so it cannot import from `lib/theme.ts` at runtime. The
- * constants it shares with that module are interpolated at render time rather
- * than retyped — a drift between the two would present as "my theme resets on
- * every reload", with nothing obviously wrong at either site.
- */
-export function ThemeScript() {
-  const script = `
+
+const THEME_INIT_SCRIPT = `
 try {
   var themes = ${JSON.stringify(THEMES)};
   var darkPalettes = ${JSON.stringify(DARK_PALETTES)};
@@ -46,9 +32,28 @@ try {
 } catch (error) {}
 `.trim();
 
-  return (
-    // suppressHydrationWarning because the script mutates <html> before React
-    // sees it, so the class it finds is not the one the server sent.
-    <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: script }} />
-  );
+/**
+ * The before-paint theme script.
+ *
+ * Injected into the initial SSR HTML stream via `useServerInsertedHTML` so it
+ * runs synchronously before first paint (avoiding a light flash for dark-theme
+ * users), while returning `null` on the client so React 19 never encounters a
+ * `<script>` tag during client rendering, HMR, or hydration recovery.
+ */
+export function ThemeScript() {
+  const inserted = useRef(false);
+
+  useServerInsertedHTML(() => {
+    if (inserted.current) return null;
+    inserted.current = true;
+    return (
+      <script
+        id="unravel-theme"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+      />
+    );
+  });
+
+  return null;
 }

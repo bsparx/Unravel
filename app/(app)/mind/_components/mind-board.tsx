@@ -6,9 +6,12 @@ import { toast } from "sonner";
 
 import { BrainDumpPaper } from "@/components/brain-dump-paper";
 import { BrainDumpSession, type DumpResult } from "@/components/brain-dump-session";
+import { CustomMantraDialog } from "@/components/custom-mantra-dialog";
 import { DisputationRevisit } from "@/components/disputation-revisit";
 import { DumpLetter } from "@/components/dump-envelope";
 import { DisputationRitual } from "@/components/disputation-ritual";
+import { MantraCustomize } from "@/components/mantra-customize";
+import { MantraSession } from "@/components/mantra-session";
 import type { MeditationChoice } from "@/components/meditation/meditation-picker";
 import { MeditationSession, type SessionResult } from "@/components/meditation/meditation-session";
 import { primeAudio } from "@/components/meditation/sound";
@@ -20,6 +23,7 @@ import { WishRehearsal } from "@/components/wish-rehearsal";
 import { WoopRitual } from "@/components/woop-ritual";
 import type { DisputationCard, DisputationFields } from "@/lib/disputation";
 import type { DumpKind, DumpMinutes } from "@/lib/brain-dump";
+import type { CustomMantraRow } from "@/lib/mantra-data";
 import type { DumpRow, MindView } from "@/lib/mind-data";
 import type { ShelfBook } from "@/lib/reading-data";
 import type { Tending } from "@/lib/tending";
@@ -35,8 +39,16 @@ import {
   saveMeditation,
   saveWish,
 } from "../actions";
+import {
+  archiveCustomMantra,
+  completeMantra,
+  saveCustomMantra,
+  saveMantraSet,
+  undoMantra,
+} from "../mantra-actions";
 import { BrainDumpPanel } from "./braindump-panel";
 import { DisputationsPanel } from "./disputations-panel";
+import { MantraPanel } from "./mantra-panel";
 import { MeditatePanel } from "./meditate-panel";
 import { ReadingPanel } from "./reading-panel";
 import { WishesPanel } from "./wishes-panel";
@@ -53,6 +65,8 @@ type Editing =
   | { kind: "dump-read"; row: DumpRow }
   | { kind: "book" }
   | { kind: "log"; book: ShelfBook }
+  | { kind: "mantra" }
+  | { kind: "custom-mantra"; row: CustomMantraRow | null }
   | null;
 
 const LABELS: Record<MindTab, string> = {
@@ -61,6 +75,7 @@ const LABELS: Record<MindTab, string> = {
   reading: "Reading",
   wishes: "Wishes",
   disputations: "Disputations",
+  mantra: "Mantra",
 };
 
 // What each tab's dot says, done or not yet.
@@ -70,6 +85,7 @@ const DOT: Record<MindTab, TabDot> = {
   reading: { colour: "bg-[var(--reading-dot)]", done: "You've read today", not: "No reading yet today", srDone: "(read today)", srNot: "(not yet today)" },
   wishes: { colour: "bg-[var(--woop-wish)]", done: "You've rehearsed a wish today", not: "No wish rehearsed yet today", srDone: "(rehearsed today)", srNot: "(not yet today)" },
   disputations: { colour: "bg-[var(--abcde-energization)]", done: "You've argued one back today", not: "None written or revisited today", srDone: "(done today)", srNot: "(not yet today)" },
+  mantra: { colour: "bg-[var(--mantra-dot)]", done: "You've typed your mantras today", not: "No mantras typed yet today", srDone: "(done today)", srNot: "(not yet today)" },
 };
 
 /**
@@ -88,6 +104,7 @@ export function MindBoard({
   const tabs = MIND_TABS.filter((tab) => enabled[tab]);
   const [tab, switchTab] = useUrlTab<MindTab>(initialTab, tabs);
   const [editing, setEditing] = useState<Editing>(null);
+  const [customizingMantra, setCustomizingMantra] = useState(false);
 
   const onSaveWish = async (fields: WoopFields, id?: string) => {
     const formData = new FormData();
@@ -160,6 +177,54 @@ export function MindBoard({
     reading: view.reading.tending.today,
     wishes: view.wishTending.today,
     disputations: view.disputationTending.today,
+    mantra: view.mantra.tending.today,
+  };
+
+  const onCompleteMantra = async () => {
+    try {
+      const state = await completeMantra();
+      if (state.status === "error") {
+        toast.error(state.message);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const onSaveMantraSet = async (set: string[]) => {
+    const formData = new FormData();
+    formData.set("set", JSON.stringify(set));
+    try {
+      const state = await saveMantraSet(formData);
+      if (state.status === "error") {
+        toast.error(state.message);
+        return false;
+      }
+      setCustomizingMantra(false);
+      toast.success("Your mantras are saved.");
+      return true;
+    } catch {
+      toast.error("Couldn't save your mantras. Check your connection.");
+      return false;
+    }
+  };
+
+  const onSaveCustomMantra = async (row: CustomMantraRow | null, text: string) => {
+    const formData = new FormData();
+    if (row) formData.set("id", row.id);
+    formData.set("text", text);
+    try {
+      const state = await saveCustomMantra(formData);
+      if (state.status === "error") return state.message;
+      setEditing(null);
+      setCustomizingMantra(false);
+      toast.success(row ? "Saved." : "Added to your mantras.");
+      return null;
+    } catch {
+      return "Couldn't save that. Check your connection.";
+    }
   };
 
   const onRehearse = async (card: WishCard) => {
@@ -300,6 +365,20 @@ export function MindBoard({
             onLog={(book) => setEditing({ kind: "log", book })}
           />
         )}
+        {tab === "mantra" && (
+          <MantraPanel
+            view={view.mantra}
+            onBegin={() => {
+              primeAudio();
+              setEditing({ kind: "mantra" });
+            }}
+            onCustomize={() => setCustomizingMantra(true)}
+            onUndo={async () => {
+              await undoMantra();
+              toast.success("Today is open again.");
+            }}
+          />
+        )}
       </section>
 
       {editing?.kind === "wish" && (
@@ -382,6 +461,35 @@ export function MindBoard({
           key={editing.book.id}
           book={editing.book}
           todayISO={view.reading.todayISO}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {editing?.kind === "mantra" && view.mantra.items.length > 0 && (
+        <MantraSession
+          items={view.mantra.items}
+          onComplete={onCompleteMantra}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {customizingMantra && (
+        <MantraCustomize
+          set={view.mantra.set}
+          customs={view.mantra.customs}
+          onSave={onSaveMantraSet}
+          onWriteOwn={() => setEditing({ kind: "custom-mantra", row: null })}
+          onEditOwn={(row) => setEditing({ kind: "custom-mantra", row })}
+          onArchiveOwn={async (row) => {
+            await archiveCustomMantra(row.id);
+            toast.success("Deleted.");
+          }}
+          onClose={() => setCustomizingMantra(false)}
+        />
+      )}
+      {editing?.kind === "custom-mantra" && (
+        <CustomMantraDialog
+          key={editing.row?.id ?? "new"}
+          initial={editing.row}
+          onSave={(text) => onSaveCustomMantra(editing.row, text)}
           onClose={() => setEditing(null)}
         />
       )}

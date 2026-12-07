@@ -3815,3 +3815,165 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
 }
+
+/* ---------------------------------------------------------------------------
+   Daily Mantra — serene editorial dawn surface & lighthouse scene palette.
+--------------------------------------------------------------------------- */
+:root {
+  --mantra-dot: #c9865b;
+  --mantra-ink: #2c243b;
+  --mantra-ink-muted: #6e6382;
+  --mantra-ghost: rgba(44, 36, 59, 0.3);
+  --mantra-accent: #b86c43;
+  --mantra-accent-ink: #ffffff;
+  --mantra-caret: #b86c43;
+  --mantra-error: #b8344d;
+  --mantra-glass: rgba(255, 255, 255, 0.68);
+  --mantra-glass-edge: rgba(150, 108, 136, 0.2);
+  --mantra-line: rgba(44, 36, 59, 0.12);
+
+  /* Lighthouse scene — soft pre-dawn rose-slate warming to morning */
+  --lh-sky-top: #7b85a8;
+  --lh-sky-mid: #b8a8c6;
+  --lh-sky-low: #efd0c8;
+  --lh-sky-morning-top: #8cb2d8;
+  --lh-sky-dawn-mid: #dcb8c8;
+  --lh-sky-dawn-low: #f9dcc4;
+  --lh-rose: #f3b5a6;
+  --lh-morning-wash: #ffe6bf;
+  --lh-star: #fff8eb;
+  --lh-cloud: #fff3ee;
+  --lh-sun: #ffd89b;
+  --lh-beam: #fff0c2;
+  --lh-lamp: #ffe094;
+  --lh-sea-top: #6d84a6;
+  --lh-sea-dawn: #8fa0bc;
+  --lh-sea-deep: #485b7c;
+  --lh-ripple: #f6e7dc;
+  --lh-mist: #fff5ee;
+  --lh-foam: #fdf6f0;
+  --lh-far-land: #7c849f;
+  --lh-cliff: #5a5d73;
+  --lh-cliff-shade: #45475c;
+  --lh-path: #b39b8e;
+  --lh-stone: #9893a1;
+  --lh-stone-dark: #69687a;
+  --lh-grass: #5c7a69;
+  --lh-pine: #3e5b52;
+  --lh-flower: #e69aa6;
+  --lh-tower: #faf5ef;
+  --lh-tower-shade: #e2d8cf;
+  --lh-stripe: #c45c52;
+  --lh-roof: #8b5c58;
+  --lh-wood: #7d5744;
+  --lh-wood-dark: #583c30;
+  --lh-rope: #c8b29b;
+  --lh-boat: #9e6a56;
+  --lh-iron: #3b3a4a;
+  --lh-glass: rgba(255, 246, 224, 0.72);
+  --lh-copper: #5e8f84;
+  --lh-bird: #3d435a;
+}
+
+.dark {
+  --mantra-dot: #e2a47a;
+  --mantra-ink: #f3eef8;
+  --mantra-ink-muted: #9f98b8;
+  --mantra-ghost: rgba(243, 238, 248, 0.28);
+  --mantra-accent: #e09f74;
+  --mantra-accent-ink: #1b1410;
+  --mantra-caret: #e09f74;
+  --mantra-error: #e87a8c;
+  --mantra-glass: rgba(24, 28, 52, 0.64);
+  --mantra-glass-edge: rgba(206, 194, 240, 0.14);
+  --mantra-line: rgba(243, 238, 248, 0.12);
+
+  /* Lighthouse scene — deep coastal night lifting into warm dawn */
+  --lh-sky-top: #0d132b;
+  --lh-sky-mid: #1a2448;
+  --lh-sky-low: #30345c;
+  --lh-sky-morning-top: #203764;
+  --lh-sky-dawn-mid: #463a66;
+  --lh-sky-dawn-low: #7d5866;
+  --lh-rose: #c77c7c;
+  --lh-morning-wash: #ffd6a5;
+  --lh-star: #fff5df;
+  --lh-cloud: #6f698f;
+  --lh-sun: #f5b978;
+  --lh-beam: #ffe8a8;
+  --lh-lamp: #ffd67a;
+  --lh-sea-top: #15213e;
+  --lh-sea-dawn: #2a3457;
+  --lh-sea-deep: #0b1124;
+  --lh-ripple: #8c8eb8;
+  --lh-mist: #6a6c94;
+  --lh-foam: #9ea6c7;
+  --lh-far-land: #1f2848;
+  --lh-cliff: #1d2136;
+  --lh-cliff-shade: #121526;
+  --lh-path: #4c4657;
+  --lh-stone: #4c5069;
+  --lh-stone-dark: #2c3045;
+  --lh-grass: #314b46;
+  --lh-pine: #1f3636;
+  --lh-flower: #b86c82;
+  --lh-tower: #d9d6df;
+  --lh-tower-shade: #a6a3b5;
+  --lh-stripe: #a64946;
+  --lh-roof: #5a383c;
+  --lh-wood: #593c32;
+  --lh-wood-dark: #38251e;
+  --lh-rope: #8f7f70;
+  --lh-boat: #6e483c;
+  --lh-iron: #1b1e2e;
+  --lh-glass: rgba(255, 224, 152, 0.48);
+  --lh-copper: #3c6964;
+  --lh-bird: #a8b2d1;
+}
+
+.mantra-sky {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(246, 206, 186, 0.42), transparent 55%),
+    radial-gradient(ellipse at 88% 100%, rgba(214, 198, 240, 0.36), transparent 55%),
+    linear-gradient(155deg, rgba(255, 251, 248, 0.92), rgba(249, 243, 250, 0.86));
+  color: var(--mantra-ink);
+}
+
+.dark .mantra-sky {
+  background:
+    radial-gradient(ellipse at 14% 0%, rgba(224, 159, 116, 0.14), transparent 52%),
+    radial-gradient(ellipse at 86% 100%, rgba(124, 118, 204, 0.16), transparent 54%),
+    linear-gradient(155deg, rgba(20, 23, 44, 0.92), rgba(14, 16, 33, 0.95));
+  color: var(--mantra-ink);
+}
+
+.mantra-session-bg {
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(252, 222, 204, 0.55), transparent 60%),
+    radial-gradient(ellipse at 82% 88%, rgba(226, 212, 246, 0.45), transparent 58%),
+    linear-gradient(180deg, #fdfaf7 0%, #f9f3f8 100%);
+  color: var(--mantra-ink);
+}
+
+.dark .mantra-session-bg {
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(224, 159, 116, 0.11), transparent 58%),
+    radial-gradient(ellipse at 80% 88%, rgba(102, 108, 196, 0.14), transparent 58%),
+    linear-gradient(180deg, #0c1024 0%, #090c1c 100%);
+  color: var(--mantra-ink);
+}
+
+@keyframes mantra-caret-pulse {
+  0%, 45% { opacity: 1; }
+  55%, 100% { opacity: 0.18; }
+}
+
+.mantra-caret {
+  animation: mantra-caret-pulse 1.15s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mantra-caret {
+    animation: none;
+  }
+}

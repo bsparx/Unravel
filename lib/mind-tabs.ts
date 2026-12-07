@@ -8,5 +8,5 @@
  *
  * Gratitude and du'a moved to /heart (lib/heart-tabs.ts).
  */
-export const MIND_TABS = ["braindump", "meditate", "reading", "wishes", "disputations"] as const;
+export const MIND_TABS = ["braindump", "meditate", "reading", "wishes", "disputations", "mantra"] as const;
 export type MindTab = (typeof MIND_TABS)[number];

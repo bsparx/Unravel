@@ -75,6 +75,8 @@ export async function practiceDoneDays(
       ]);
       return [...written.map((row) => localISO.format(row.createdAt)), ...days(revisited)];
     },
+    mantra: async () =>
+      days(await prisma.mantraLog.findMany({ where: dated, select: { date: true } })),
     exercises: async () =>
       days(await prisma.exerciseCheckoff.findMany({ where: dated, select: { date: true } })),
     fasting: async () =>
