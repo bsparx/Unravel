@@ -7,16 +7,19 @@ import type { RemindersOverview } from "@/lib/reminders-data";
 import { cn } from "@/lib/utils";
 
 /**
- * One line pointing at /reminders: the monthly cost and what renews next.
- * Clay when something is inside its reminder window.
+ * One line on the budget pointing at /reminders: what the subscriptions cost a
+ * month and what renews next. Clay when one is inside its window.
  */
-export function RemindersStrip({
+export function SubscriptionsStrip({
   overview,
 }: {
   overview: RemindersOverview;
 }) {
-  const next = overview.rows.find((row) => !row.cancelled);
-  const soon = overview.rows.filter((row) => row.renewingSoon).length;
+  const subscriptions = overview.rows.filter(
+    (row) => row.subscription && !row.subscription.cancelled,
+  );
+  const next = subscriptions[0];
+  const soon = subscriptions.filter((row) => row.due).length;
 
   return (
     <Link
@@ -33,7 +36,7 @@ export function RemindersStrip({
         )}
         aria-hidden
       />
-      <span className="text-title">Reminders</span>
+      <span className="text-title">Subscriptions</span>
       <span className="text-muted-foreground min-w-0 flex-1 truncate text-label">
         {next ? (
           <>
@@ -42,11 +45,9 @@ export function RemindersStrip({
             </span>
             /month.{" "}
             {soon > 0 ? (
-              <span className="text-destructive">
-                {soon} renewing soon
-              </span>
+              <span className="text-destructive">{soon} renewing soon</span>
             ) : (
-              `Next: ${next.name}, ${formatDateWithWeekday(next.next)}`
+              `Next: ${next.title}, ${formatDateWithWeekday(next.next)}`
             )}
           </>
         ) : (

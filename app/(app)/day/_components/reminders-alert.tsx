@@ -7,11 +7,12 @@ import { renewalLabel } from "@/lib/subscriptions";
 import { cn } from "@/lib/utils";
 
 /**
- * Subscriptions inside their reminder window, at the top of the day. Clay,
- * the palette's "thing to notice". Nothing renders when nothing is due, so
- * on an ordinary day the page doesn't change shape.
+ * What's due now, at the top of the day: plain reminders on their day and
+ * subscriptions inside their window. Clay, the palette's "thing to notice".
+ * Nothing renders when nothing is due, so on an ordinary day the page doesn't
+ * change shape.
  */
-export function RenewalsAlert({
+export function RemindersAlert({
   rows,
   today,
 }: {
@@ -22,16 +23,16 @@ export function RenewalsAlert({
 
   return (
     <section
-      aria-labelledby="renewals-alert"
+      aria-labelledby="reminders-alert"
       className="border-destructive/30 bg-destructive/5 mb-8 rounded-lg border"
     >
       <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
         <h2
-          id="renewals-alert"
+          id="reminders-alert"
           className="text-destructive flex items-center gap-2 text-label font-medium"
         >
           <CalendarClock className="size-4" aria-hidden />
-          {rows.length === 1 ? "Renewing soon" : `${rows.length} renewing soon`}
+          Coming up
         </h2>
         <Link
           href="/reminders"
@@ -46,17 +47,19 @@ export function RenewalsAlert({
         {rows.map((row) => (
           <li key={row.id} className="flex items-center gap-4 py-2.5">
             <span className="min-w-0 flex-1">
-              <span className="text-title block truncate">{row.name}</span>
-              {row.accountEmail && (
+              <span className="text-title block truncate">{row.title}</span>
+              {row.subscription?.accountEmail && (
                 <span className="text-muted-foreground block truncate text-micro">
-                  {row.accountEmail}
+                  {row.subscription.accountEmail}
                 </span>
               )}
             </span>
             <span className="shrink-0 text-right">
-              <span className="block font-mono text-title tabular-nums">
-                {formatMoney(row.amountCents)}
-              </span>
+              {row.subscription && (
+                <span className="block font-mono text-title tabular-nums">
+                  {formatMoney(row.subscription.amountCents)}
+                </span>
+              )}
               <span
                 className={cn(
                   "block text-micro",

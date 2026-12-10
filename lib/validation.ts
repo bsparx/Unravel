@@ -827,22 +827,32 @@ export const settleDebtTransactionSchema = moneyTransactionSchema.extend({
 });
 
 /**
- * A reminder. Today the only type is a subscription, so the fields are the
- * subscription's: `renewsOn` is any known renewal day; the next one is
- * derived from it by the cycle, so it may be in the past. The account email
- * is optional, but when it's there it should be one.
+ * A plain reminder: a task and the day it's for. Nothing else is asked.
  */
 export const reminderSchema = z.object({
   /** Present when editing an existing reminder. */
   id: cuid.optional(),
-  name: z
+  title: z
+    .string()
+    .trim()
+    .min(1, "What's the task?")
+    .max(80, "Keep it under 80 characters."),
+  date: isoDate,
+});
+
+/**
+ * A subscription is a reminder that also bills on a cycle. `date` is any known
+ * renewal day; the next one is derived from it by the cycle, so it may be in
+ * the past. The account email is optional, but when it's there it should be one.
+ */
+export const subscriptionSchema = reminderSchema.extend({
+  title: z
     .string()
     .trim()
     .min(1, "What's it called?")
     .max(80, "Keep the name under 80 characters."),
   amount: moneyAmount,
   cycle: z.enum(["WEEKLY", "MONTHLY", "YEARLY"]),
-  renewsOn: isoDate,
   accountEmail: z.preprocess(
     (value) =>
       typeof value === "string" && value.trim() === "" ? undefined : value,

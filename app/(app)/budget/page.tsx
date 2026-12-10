@@ -17,7 +17,7 @@ import { IousStrip } from "./_components/ious-strip";
 import { MonthlyChart } from "./_components/monthly-chart";
 import { ResetBudgetsButton } from "./_components/reset-budgets-button";
 import { Delta, StatTile } from "./_components/stat-tile";
-import { RemindersStrip } from "./_components/reminders-strip";
+import { SubscriptionsStrip } from "./_components/subscriptions-strip";
 import { foldCategories, monthLedgerHref } from "./_lib/ledger";
 import {
   getAccounts,
@@ -49,7 +49,7 @@ function keptLine(month: BudgetOverview): string {
 /**
  * The budget at a glance: one month's figures, where its money went, the
  * last six months side by side, and a line each for the envelopes, the
- * accounts, the reminders and the IOUs. Anything more specific lives a
+ * accounts, the subscriptions and the IOUs. Anything more specific lives a
  * tap away, on Expenses and Income, where it can be searched and narrowed.
  */
 export default async function BudgetPage({ searchParams }: PageProps<"/budget">) {
@@ -240,7 +240,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
 
         <div className="min-w-0 space-y-4 lg:col-span-2">
           <AccountsStrip accounts={accounts} />
-          <RemindersStrip overview={reminders} />
+          <SubscriptionsStrip overview={reminders} />
           <IousStrip {...debts} />
         </div>
       </div>

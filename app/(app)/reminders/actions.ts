@@ -5,12 +5,14 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { parseLocalDate } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import type { ReminderType } from "@/lib/generated/prisma/client";
 import { MAX_AMOUNT_CENTS, parseMoneyToCents } from "@/lib/money";
 import {
   fieldErrorsFrom,
   formValues,
   reminderIdSchema,
   reminderSchema,
+  subscriptionSchema,
   type ActionState,
 } from "@/lib/validation";
 
@@ -25,32 +27,48 @@ function revalidateReminderViews() {
 type ParsedReminder =
   | {
       ok: true;
-      id?: string;
-      data: {
-        name: string;
+      title: string;
+      date: Date;
+      subscription: {
         amountCents: number;
         cycle: "WEEKLY" | "MONTHLY" | "YEARLY";
-        renewsOn: Date;
         accountEmail: string | null;
         remindDaysBefore: number;
         note: string | null;
-      };
+      } | null;
     }
   | { ok: false; state: ActionState };
 
-/** Shared by create and update: the schema, then the amount and date. */
-function parseReminder(formData: FormData): ParsedReminder {
-  const parsed = reminderSchema.safeParse(formValues(formData));
-  if (!parsed.success) {
-    return {
-      ok: false,
-      state: {
-        status: "error",
-        message: "Some of that didn't look right.",
-        fieldErrors: fieldErrorsFrom(parsed.error),
-      },
-    };
+const dateError: ParsedReminder = {
+  ok: false,
+  state: { status: "error", message: "That date didn't parse." },
+};
+
+function formError(fieldErrors: Record<string, string>): ParsedReminder {
+  return {
+    ok: false,
+    state: {
+      status: "error",
+      message: "Some of that didn't look right.",
+      fieldErrors,
+    },
+  };
+}
+
+/** Shared by create and update. A plain reminder is a task and a day; a subscription adds its money. */
+function parseReminder(formData: FormData, type: ReminderType): ParsedReminder {
+  if (type === "PLAIN") {
+    const parsed = reminderSchema.safeParse(formValues(formData));
+    if (!parsed.success) return formError(fieldErrorsFrom(parsed.error));
+
+    const date = parseLocalDate(parsed.data.date);
+    if (!date) return dateError;
+
+    return { ok: true, title: parsed.data.title, date, subscription: null };
   }
+
+  const parsed = subscriptionSchema.safeParse(formValues(formData));
+  if (!parsed.success) return formError(fieldErrorsFrom(parsed.error));
 
   const amountCents = parseMoneyToCents(parsed.data.amount)!;
   if (amountCents < 1 || amountCents > MAX_AMOUNT_CENTS) {
@@ -60,22 +78,16 @@ function parseReminder(formData: FormData): ParsedReminder {
     };
   }
 
-  const renewsOn = parseLocalDate(parsed.data.renewsOn);
-  if (!renewsOn) {
-    return {
-      ok: false,
-      state: { status: "error", message: "That date didn't parse." },
-    };
-  }
+  const date = parseLocalDate(parsed.data.date);
+  if (!date) return dateError;
 
   return {
     ok: true,
-    id: parsed.data.id,
-    data: {
-      name: parsed.data.name,
+    title: parsed.data.title,
+    date,
+    subscription: {
       amountCents,
       cycle: parsed.data.cycle,
-      renewsOn,
       accountEmail: parsed.data.accountEmail ?? null,
       remindDaysBefore: parsed.data.remindDaysBefore,
       note: parsed.data.note || null,
@@ -88,15 +100,25 @@ export async function createReminder(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = parseReminder(formData);
+  const type: ReminderType =
+    formData.get("type") === "SUBSCRIPTION" ? "SUBSCRIPTION" : "PLAIN";
+  const parsed = parseReminder(formData, type);
   if (!parsed.ok) return parsed.state;
 
   await prisma.reminder.create({
-    data: { userId: user.id, type: "SUBSCRIPTION", ...parsed.data },
+    data: {
+      userId: user.id,
+      type,
+      title: parsed.title,
+      date: parsed.date,
+      subscription: parsed.subscription
+        ? { create: parsed.subscription }
+        : undefined,
+    },
   });
 
   revalidateReminderViews();
-  return { status: "success", message: `${parsed.data.name} added.` };
+  return { status: "success", message: `${parsed.title} added.` };
 }
 
 export async function updateReminder(
@@ -104,19 +126,32 @@ export async function updateReminder(
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = parseReminder(formData);
-  if (!parsed.ok) return parsed.state;
-  if (!parsed.id) {
+  const target = reminderIdSchema.safeParse(formValues(formData));
+  if (!target.success) {
     return { status: "error", message: "Which reminder was that?" };
   }
 
-  const { count } = await prisma.reminder.updateMany({
-    where: { id: parsed.id, userId: user.id },
-    data: parsed.data,
+  const owned = await prisma.reminder.findFirst({
+    where: { id: target.data.id, userId: user.id },
+    select: { type: true },
   });
-  if (count === 0) {
+  if (!owned) {
     return { status: "error", message: "That reminder is gone." };
   }
+
+  const parsed = parseReminder(formData, owned.type);
+  if (!parsed.ok) return parsed.state;
+
+  await prisma.reminder.update({
+    where: { id: target.data.id },
+    data: {
+      title: parsed.title,
+      date: parsed.date,
+      subscription: parsed.subscription
+        ? { update: parsed.subscription }
+        : undefined,
+    },
+  });
 
   revalidateReminderViews();
   return { status: "success", message: "Saved." };
@@ -133,14 +168,14 @@ export async function toggleReminderCancelled(
   const parsed = reminderIdSchema.safeParse(formValues(formData));
   if (!parsed.success) return;
 
-  const existing = await prisma.reminder.findFirst({
-    where: { id: parsed.data.id, userId: user.id },
+  const existing = await prisma.subscription.findFirst({
+    where: { reminderId: parsed.data.id, reminder: { userId: user.id } },
     select: { cancelledAt: true },
   });
   if (!existing) return;
 
-  await prisma.reminder.updateMany({
-    where: { id: parsed.data.id, userId: user.id },
+  await prisma.subscription.update({
+    where: { reminderId: parsed.data.id },
     data: { cancelledAt: existing.cancelledAt ? null : new Date() },
   });
   revalidateReminderViews();

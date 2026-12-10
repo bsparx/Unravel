@@ -14,9 +14,8 @@ import { cn } from "@/lib/utils";
 import { ReminderDialog, type ReminderDraft } from "./reminder-dialog";
 
 /**
- * The page body. Three groups, read top to bottom in the order they matter:
- * what renews inside its reminder window, everything else that's active
- * (soonest first), and the cancelled ones folded away at the bottom.
+ * The page body. Read top to bottom in the order they matter: what's due now,
+ * what's still coming, then the past and cancelled ones folded away.
  */
 export function ReminderList({
   rows,
@@ -30,13 +29,17 @@ export function ReminderList({
   const [draft, setDraft] = useState<ReminderDraft | null>(null);
   const today = new Date(`${todayISO}T00:00:00Z`);
 
-  const soon = rows.filter((row) => row.renewingSoon);
-  const later = rows.filter((row) => !row.cancelled && !row.renewingSoon);
-  const cancelled = rows.filter((row) => row.cancelled);
+  const due = rows.filter((row) => row.due);
+  const later = rows.filter(
+    (row) => !row.due && !row.past && !row.subscription?.cancelled,
+  );
+  const past = rows.filter((row) => row.past);
+  const cancelled = rows.filter((row) => row.subscription?.cancelled);
 
   const openNew = () =>
     setDraft({
-      name: "",
+      type: "PLAIN",
+      title: "",
       amountCents: 0,
       cycle: "MONTHLY",
       nextISO: todayISO,
@@ -47,19 +50,22 @@ export function ReminderList({
       cancelled: false,
     });
 
-  const openEdit = (row: ReminderView) =>
+  const openEdit = (row: ReminderView) => {
+    const sub = row.subscription;
     setDraft({
       id: row.id,
-      name: row.name,
-      amountCents: row.amountCents,
-      cycle: row.cycle,
+      type: row.type,
+      title: row.title,
+      amountCents: sub?.amountCents ?? 0,
+      cycle: sub?.cycle ?? "MONTHLY",
       nextISO: toISODate(row.next),
-      anchorISO: toISODate(row.renewsOn),
-      accountEmail: row.accountEmail ?? "",
-      remindDaysBefore: row.remindDaysBefore,
-      note: row.note ?? "",
-      cancelled: row.cancelled,
+      anchorISO: toISODate(row.date),
+      accountEmail: sub?.accountEmail ?? "",
+      remindDaysBefore: sub?.remindDaysBefore ?? 7,
+      note: sub?.note ?? "",
+      cancelled: sub?.cancelled ?? false,
     });
+  };
 
   return (
     <>
@@ -80,7 +86,7 @@ export function ReminderList({
         <EmptyState
           icon={CalendarClock}
           title="No reminders yet"
-          description="Add a subscription reminder: what you pay for on a cycle. Your Day page will warn you before each one renews."
+          description="Add a task with its day, like a dentist appointment, or a subscription with its price and renewal. Your Day page shows each one when it's due."
           action={
             <Button size="sm" onClick={openNew}>
               <Plus className="size-4" aria-hidden />
@@ -90,20 +96,20 @@ export function ReminderList({
         />
       ) : (
         <div className="space-y-6">
-          {soon.length > 0 && (
+          {due.length > 0 && (
             <section
-              aria-labelledby="renewing-soon"
+              aria-labelledby="coming-up"
               className="border-border border-l-destructive bg-card rounded-lg border border-l-4"
             >
               <h2
-                id="renewing-soon"
+                id="coming-up"
                 className="text-title text-destructive flex items-center gap-2 border-b px-4 py-3"
               >
                 <CalendarClock className="size-4" aria-hidden />
-                Renewing soon
+                Coming up
               </h2>
               <ul className="divide-y">
-                {soon.map((row) => (
+                {due.map((row) => (
                   <Row
                     key={row.id}
                     row={row}
@@ -118,11 +124,11 @@ export function ReminderList({
 
           {later.length > 0 && (
             <section
-              aria-labelledby="active-reminders"
+              aria-labelledby="upcoming"
               className="border-border bg-card rounded-lg border"
             >
-              <h2 id="active-reminders" className="text-title border-b px-4 py-3">
-                {soon.length > 0 ? "Later" : "Active"}
+              <h2 id="upcoming" className="text-title border-b px-4 py-3">
+                {due.length > 0 ? "Later" : "Upcoming"}
               </h2>
               <ul className="divide-y">
                 {later.map((row) => (
@@ -137,6 +143,24 @@ export function ReminderList({
             </section>
           )}
 
+          {past.length > 0 && (
+            <details className="group border-border rounded-lg border">
+              <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-lg px-4 py-3 text-label transition-colors focus-visible:ring-2 focus-visible:outline-none">
+                Past ({past.length})
+              </summary>
+              <ul className="divide-y border-t">
+                {past.map((row) => (
+                  <Row
+                    key={row.id}
+                    row={row}
+                    when={formatDateWithWeekday(row.next)}
+                    onEdit={openEdit}
+                  />
+                ))}
+              </ul>
+            </details>
+          )}
+
           {cancelled.length > 0 && (
             <details className="group border-border rounded-lg border">
               <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-lg px-4 py-3 text-label transition-colors focus-visible:ring-2 focus-visible:outline-none">
@@ -144,7 +168,12 @@ export function ReminderList({
               </summary>
               <ul className="divide-y border-t">
                 {cancelled.map((row) => (
-                  <Row key={row.id} row={row} when="Cancelled" onEdit={openEdit} />
+                  <Row
+                    key={row.id}
+                    row={row}
+                    when="Cancelled"
+                    onEdit={openEdit}
+                  />
                 ))}
               </ul>
             </details>
@@ -175,6 +204,9 @@ function Row({
   urgent?: boolean;
   onEdit: (row: ReminderView) => void;
 }) {
+  const sub = row.subscription;
+  const cancelled = sub?.cancelled ?? false;
+
   return (
     <li>
       <button
@@ -186,32 +218,36 @@ function Row({
           <span
             className={cn(
               "text-title block truncate",
-              row.cancelled && "text-muted-foreground line-through",
+              cancelled && "text-muted-foreground line-through",
             )}
           >
-            {row.name}
+            {row.title}
           </span>
-          <span className="text-muted-foreground block truncate text-micro">
-            {row.accountEmail ?? "No account email"}
-          </span>
+          {sub && (
+            <span className="text-muted-foreground block truncate text-micro">
+              {sub.accountEmail ?? "No account email"}
+            </span>
+          )}
         </span>
 
         <span className="shrink-0 text-right">
-          <span
-            className={cn(
-              "block font-mono text-title tabular-nums",
-              row.cancelled && "text-muted-foreground line-through",
-            )}
-          >
-            {formatMoney(row.amountCents)}
-          </span>
+          {sub && (
+            <span
+              className={cn(
+                "block font-mono text-title tabular-nums",
+                cancelled && "text-muted-foreground line-through",
+              )}
+            >
+              {formatMoney(sub.amountCents)}
+            </span>
+          )}
           <span
             className={cn(
               "block text-micro",
               urgent ? "text-destructive font-medium" : "text-muted-foreground",
             )}
           >
-            {row.cancelled ? when : `${describeCycle(row.cycle)} · ${when}`}
+            {sub && !cancelled ? `${describeCycle(sub.cycle)} · ${when}` : when}
           </span>
         </span>
       </button>

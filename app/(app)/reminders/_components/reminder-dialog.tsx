@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { ReminderType } from "@/lib/generated/prisma/client";
 import {
   describeCycle,
   MAX_REMIND_DAYS,
@@ -34,10 +35,9 @@ import {
 
 export type ReminderDraft = {
   id?: string;
-  name: string;
-  amountCents: number;
-  cycle: SubscriptionCycle;
-  /** YYYY-MM-DD shown in the form: the next renewal. */
+  type: ReminderType;
+  title: string;
+  /** YYYY-MM-DD shown in the form: the day, or a subscription's next renewal. */
   nextISO: string;
   /**
    * YYYY-MM-DD actually stored. Sent back unchanged when neither the date nor
@@ -45,11 +45,18 @@ export type ReminderDraft = {
    * 28 Feb just because the form was saved in February.
    */
   anchorISO: string;
+  amountCents: number;
+  cycle: SubscriptionCycle;
   accountEmail: string;
   remindDaysBefore: number;
   note: string;
   cancelled: boolean;
 };
+
+const TYPES: { value: ReminderType; label: string }[] = [
+  { value: "PLAIN", label: "Reminder" },
+  { value: "SUBSCRIPTION", label: "Subscription" },
+];
 
 /** Cents -> the decimal string the form edits. "125050" -> "1250.50". */
 function rupeesInput(amountCents: number): string {
@@ -59,11 +66,20 @@ function rupeesInput(amountCents: number): string {
     : (amountCents / 100).toFixed(2);
 }
 
+function choiceClass(active: boolean) {
+  return cn(
+    "focus-visible:ring-ring rounded-md border px-2 py-1.5 text-label transition-colors focus-visible:ring-2 focus-visible:outline-none active:scale-[0.98]",
+    active
+      ? "border-primary bg-accent"
+      : "border-border text-muted-foreground hover:border-primary/40",
+  );
+}
+
 /**
- * Add or edit a reminder. Today every reminder is a subscription, so the form
- * asks subscription questions. Same contract as the budget dialogs: keyed by
- * the draft at the call site, plain `useState` initialisers, no effect
- * copying props.
+ * Add or edit a reminder. A plain one asks for a task and a day; a
+ * subscription also asks for its money. Same contract as the budget dialogs:
+ * keyed by the draft at the call site, plain `useState` initialisers, no
+ * effect copying props.
  */
 export function ReminderDialog({
   draft,
@@ -78,7 +94,8 @@ export function ReminderDialog({
     idleState,
   );
 
-  const [name, setName] = useState(draft.name);
+  const [type, setType] = useState<ReminderType>(draft.type);
+  const [title, setTitle] = useState(draft.title);
   const [amountText, setAmountText] = useState(() =>
     rupeesInput(draft.amountCents),
   );
@@ -87,6 +104,8 @@ export function ReminderDialog({
   const [email, setEmail] = useState(draft.accountEmail);
   const [remind, setRemind] = useState(String(draft.remindDaysBefore));
   const [note, setNote] = useState(draft.note);
+
+  const isSubscription = type === "SUBSCRIPTION";
 
   useEffect(() => {
     if (state.status === "success") {
@@ -111,21 +130,24 @@ export function ReminderDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">
-            {editing ? `Edit ${draft.name}` : "New reminder"}
+            {editing ? `Edit ${draft.title}` : "New reminder"}
           </DialogTitle>
           <DialogDescription>
-            {editing
-              ? "Change the price, date or account when they change."
-              : "A subscription: what it is, what it costs, and when it next renews."}
+            {isSubscription
+              ? "What it is, what it costs, and when it next renews."
+              : "A task, and the day it's for."}
           </DialogDescription>
         </DialogHeader>
 
         <form action={formAction} className="space-y-4">
           {draft.id && <input type="hidden" name="id" value={draft.id} />}
-          <input type="hidden" name="cycle" value={cycle} />
+          {!editing && <input type="hidden" name="type" value={type} />}
+          {isSubscription && (
+            <input type="hidden" name="cycle" value={cycle} />
+          )}
           <input
             type="hidden"
-            name="renewsOn"
+            name="date"
             value={
               date === draft.nextISO && cycle === draft.cycle
                 ? draft.anchorISO
@@ -133,75 +155,103 @@ export function ReminderDialog({
             }
           />
 
+          {!editing && (
+            <fieldset className="space-y-1.5">
+              <legend className="mb-1.5 text-label font-medium">Type</legend>
+              <div className="grid grid-cols-2 gap-1.5">
+                {TYPES.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setType(option.value)}
+                    aria-pressed={type === option.value}
+                    className={choiceClass(type === option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
           <div className="space-y-1.5">
-            <Label htmlFor="reminder-name">Name</Label>
+            <Label htmlFor="reminder-title">
+              {isSubscription ? "Name" : "Task"}
+            </Label>
             <Input
-              id="reminder-name"
-              name="name"
+              id="reminder-title"
+              name="title"
               autoComplete="off"
               autoFocus={!editing}
               maxLength={80}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Netflix, iCloud, gym…"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={
+                isSubscription ? "Netflix, iCloud, gym…" : "Dentist appointment"
+              }
             />
-            {error("name") && (
+            {error("title") && (
               <p role="alert" className="text-destructive text-label">
-                {error("name")}
+                {error("title")}
               </p>
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="reminder-amount">Renewal price</Label>
-            <div className="relative">
-              <span className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2 text-label">
-                Rs
-              </span>
-              <Input
-                id="reminder-amount"
-                name="amount"
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={12}
-                value={amountText}
-                onChange={(event) => setAmountText(event.target.value)}
-                placeholder="1100"
-                className="pl-10 font-mono tabular-nums"
-              />
-            </div>
-            {error("amount") && (
-              <p role="alert" className="text-destructive text-label">
-                {error("amount")}
-              </p>
-            )}
-          </div>
+          {isSubscription && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="reminder-amount">Renewal price</Label>
+                <div className="relative">
+                  <span className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2 text-label">
+                    Rs
+                  </span>
+                  <Input
+                    id="reminder-amount"
+                    name="amount"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    maxLength={12}
+                    value={amountText}
+                    onChange={(event) => setAmountText(event.target.value)}
+                    placeholder="1100"
+                    className="pl-10 font-mono tabular-nums"
+                  />
+                </div>
+                {error("amount") && (
+                  <p role="alert" className="text-destructive text-label">
+                    {error("amount")}
+                  </p>
+                )}
+              </div>
 
-          <fieldset className="space-y-1.5">
-            <legend className="mb-1.5 text-label font-medium">Billed</legend>
-            <div className="grid grid-cols-3 gap-1.5">
-              {SUBSCRIPTION_CYCLES.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setCycle(option)}
-                  aria-pressed={cycle === option}
-                  className={cn(
-                    "focus-visible:ring-ring rounded-md border px-2 py-1.5 text-label transition-colors focus-visible:ring-2 focus-visible:outline-none active:scale-[0.98]",
-                    cycle === option
-                      ? "border-primary bg-accent"
-                      : "border-border text-muted-foreground hover:border-primary/40",
-                  )}
-                >
-                  {describeCycle(option)}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+              <fieldset className="space-y-1.5">
+                <legend className="mb-1.5 text-label font-medium">
+                  Billed
+                </legend>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {SUBSCRIPTION_CYCLES.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setCycle(option)}
+                      aria-pressed={cycle === option}
+                      className={choiceClass(cycle === option)}
+                    >
+                      {describeCycle(option)}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </>
+          )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div
+            className={isSubscription ? "grid grid-cols-2 gap-3" : undefined}
+          >
             <div className="space-y-1.5">
-              <Label htmlFor="reminder-date">Next renewal</Label>
+              <Label htmlFor="reminder-date">
+                {isSubscription ? "Next renewal" : "Date"}
+              </Label>
               <Input
                 id="reminder-date"
                 type="date"
@@ -209,75 +259,85 @@ export function ReminderDialog({
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
-              {error("renewsOn") && (
+              {error("date") && (
                 <p role="alert" className="text-destructive text-label">
-                  {error("renewsOn")}
+                  {error("date")}
                 </p>
               )}
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="reminder-remind">Remind me</Label>
-              <div className="relative">
-                <Input
-                  id="reminder-remind"
-                  name="remindDaysBefore"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={MAX_REMIND_DAYS}
-                  value={remind}
-                  onChange={(event) => setRemind(event.target.value)}
-                  className="pr-24 font-mono tabular-nums"
-                />
-                <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-label">
-                  days before
-                </span>
+            {isSubscription && (
+              <div className="space-y-1.5">
+                <Label htmlFor="reminder-remind">Remind me</Label>
+                <div className="relative">
+                  <Input
+                    id="reminder-remind"
+                    name="remindDaysBefore"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={MAX_REMIND_DAYS}
+                    value={remind}
+                    onChange={(event) => setRemind(event.target.value)}
+                    className="pr-24 font-mono tabular-nums"
+                  />
+                  <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-label">
+                    days before
+                  </span>
+                </div>
+                {error("remindDaysBefore") && (
+                  <p role="alert" className="text-destructive text-label">
+                    {error("remindDaysBefore")}
+                  </p>
+                )}
               </div>
-              {error("remindDaysBefore") && (
-                <p role="alert" className="text-destructive text-label">
-                  {error("remindDaysBefore")}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="reminder-email">Account email</Label>
-            <Input
-              id="reminder-email"
-              name="accountEmail"
-              type="email"
-              autoComplete="off"
-              maxLength={120}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Which account it's billed to"
-            />
-            {error("accountEmail") && (
-              <p role="alert" className="text-destructive text-label">
-                {error("accountEmail")}
-              </p>
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="reminder-note">Note</Label>
-            <Input
-              id="reminder-note"
-              name="note"
-              maxLength={200}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Optional. Family plan, card ending 4412…"
-            />
-          </div>
+          {isSubscription && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="reminder-email">Account email</Label>
+                <Input
+                  id="reminder-email"
+                  name="accountEmail"
+                  type="email"
+                  autoComplete="off"
+                  maxLength={120}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="Which account it's billed to"
+                />
+                {error("accountEmail") && (
+                  <p role="alert" className="text-destructive text-label">
+                    {error("accountEmail")}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="reminder-note">Note</Label>
+                <Input
+                  id="reminder-note"
+                  name="note"
+                  maxLength={200}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  placeholder="Optional. Family plan, card ending 4412…"
+                />
+              </div>
+            </>
+          )}
 
           <DialogFooter className="gap-2 sm:justify-between">
             {draft.id ? (
               <div className="flex gap-1">
                 <ConfirmDialog
-                  title={`Delete ${draft.name}?`}
-                  description="It's removed completely. To stop tracking it but keep the record, mark it cancelled instead."
+                  title={`Delete ${draft.title}?`}
+                  description={
+                    isSubscription
+                      ? "It's removed completely. To stop tracking it but keep the record, mark it cancelled instead."
+                      : "It's removed for good."
+                  }
                   confirmLabel="Delete it"
                   onConfirm={async () => {
                     await withId(deleteReminder);
@@ -297,20 +357,22 @@ export function ReminderDialog({
                     </Button>
                   )}
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={async () => {
-                    await withId(toggleReminderCancelled);
-                    toast.success(
-                      draft.cancelled ? "Reactivated." : "Marked cancelled.",
-                    );
-                    onClose();
-                  }}
-                >
-                  {draft.cancelled ? "Reactivate" : "Mark cancelled"}
-                </Button>
+                {isSubscription && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      await withId(toggleReminderCancelled);
+                      toast.success(
+                        draft.cancelled ? "Reactivated." : "Marked cancelled.",
+                      );
+                      onClose();
+                    }}
+                  >
+                    {draft.cancelled ? "Reactivate" : "Mark cancelled"}
+                  </Button>
+                )}
               </div>
             ) : (
               <span />

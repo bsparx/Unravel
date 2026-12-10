@@ -15,14 +15,14 @@ import {
 } from "@/lib/dates";
 import { getYesterdayEndingSummary } from "@/lib/ending-summary-data";
 import { getFrogDays } from "@/lib/frogs-data";
-import { getRenewingSoon } from "@/lib/reminders-data";
+import { getDueReminders } from "@/lib/reminders-data";
 import { getTodayView } from "@/lib/tasks";
 import { getBlocks } from "@/lib/time-blocks";
 
 import { DayList } from "./_components/day-list";
 import { QuestHero } from "./_components/quest-hero";
 import { QuestLog } from "./_components/quest-log";
-import { RenewalsAlert } from "./_components/renewals-alert";
+import { RemindersAlert } from "./_components/reminders-alert";
 
 export const metadata = { title: "Your day" };
 
@@ -31,10 +31,10 @@ export default async function TodayPage() {
   // Every section only needs today's date, so the whole page loads in one
   // parallel round rather than one waterfall step per section.
   const today = todayLocal(user.timezone);
-  const [view, blocks, renewals, yesterdaySummary, [frogDay]] = await Promise.all([
+  const [view, blocks, reminders, yesterdaySummary, [frogDay]] = await Promise.all([
     getTodayView(user),
     getBlocks(user, today, 1),
-    getRenewingSoon(user),
+    getDueReminders(user),
     getYesterdayEndingSummary(user),
     getFrogDays(user, [today]),
   ]);
@@ -73,7 +73,7 @@ export default async function TodayPage() {
         </p>
       </header>
 
-      <RenewalsAlert rows={renewals.rows} today={renewals.today} />
+      <RemindersAlert rows={reminders.rows} today={reminders.today} />
 
       {yesterdaySummary && (
         <YesterdaySummaryCard report={yesterdaySummary} className="mb-6" />

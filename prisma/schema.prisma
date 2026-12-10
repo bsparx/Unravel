@@ -1550,36 +1550,47 @@ enum SubscriptionCycle {
   YEARLY
 }
 
-/// What kind of thing a reminder is. A subscription is the first: it bills on
-/// a cycle. New kinds grow here as they're built, and `type` says which
-/// fields a row actually uses.
 enum ReminderType {
+  PLAIN
   SUBSCRIPTION
 }
 
-/// Something that should surface on a future day. Today every reminder is a
-/// subscription (Netflix, a domain, a gym); the type is what keeps that a
-/// detail of the reminder rather than the whole model.
-///
-/// `renewsOn` is an anchor, not "the next date": one renewal day you know,
-/// from which every later one is derived by the cycle (lib/subscriptions.ts).
-/// That way a subscription never goes stale after it renews. Editing the
-/// date is only for when the real schedule moves.
-///
-/// Rupees only, like the rest of the money code. Not a MoneyTransaction:
-/// a renewal that hasn't happened yet has moved no money.
+/// What to remember on a day: a dentist appointment, a deadline, a renewal.
+/// Every reminder has a task and the day it's for. A reminder of type
+/// SUBSCRIPTION also bills on a cycle, so its details live in the 1-1
+/// Subscription side table, the same way HabitRecurrence sits beside a habit.
 model Reminder {
   id     String @id @default(cuid())
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  type             ReminderType      @default(SUBSCRIPTION)
-  name             String
+  type ReminderType @default(PLAIN)
+  /// What to do. For a subscription, what it's called.
+  title String
+  /// The day it's for. Local calendar day in User.timezone, UTC-midnight DATE.
+  /// For a subscription, a known renewal day: lib/subscriptions.ts derives
+  /// every later one from it by the cycle, so it never goes stale.
+  date DateTime @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Present when type is SUBSCRIPTION, absent for plain reminders.
+  subscription Subscription?
+
+  @@index([userId, date])
+}
+
+/// 1-1 with a Reminder of type SUBSCRIPTION. Rupees only, like the rest of the
+/// money code. Not a MoneyTransaction: a renewal that hasn't happened yet has
+/// moved no money.
+model Subscription {
+  reminderId String   @id
+  reminder   Reminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
   /// What the next renewal will charge, in paise.
   amountCents      Int
   cycle            SubscriptionCycle @default(MONTHLY)
-  /// A known renewal day. Local calendar day in User.timezone, UTC-midnight DATE.
-  renewsOn         DateTime          @db.Date
   /// Which account it's billed under, e.g. a personal vs work email.
   accountEmail     String?
   /// /day starts warning this many days before a renewal. 0 = only on the day.
@@ -1587,11 +1598,6 @@ model Reminder {
   note             String?
   /// Set when cancelled. The row stays, struck through, and never alerts.
   cancelledAt      DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, cancelledAt, renewsOn])
 }
 
 // ---------------------------------------------------------------- exercises

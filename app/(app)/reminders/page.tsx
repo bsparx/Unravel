@@ -7,16 +7,23 @@ import { ReminderList } from "./_components/reminder-list";
 
 export const metadata = { title: "Reminders" };
 
-/** One plain sentence: what it all costs a month, and what's next. */
+/** One plain sentence: what's next, and what the subscriptions cost a month. */
 function headline(overview: RemindersOverview): string {
-  if (overview.activeCount === 0) {
-    return overview.rows.length === 0
-      ? "Track what renews, what it costs, and which account it's on."
-      : "Nothing active right now.";
+  if (overview.rows.length === 0) {
+    return "Dates to remember, and the subscriptions that bill you on a cycle.";
   }
-  const count = `${overview.activeCount} subscription${overview.activeCount === 1 ? "" : "s"}`;
-  const next = overview.rows[0];
-  return `About ${formatMoneyCompact(overview.monthlyCents)} a month across ${count}. Next up: ${next.name}, ${formatDateWithWeekday(next.next)}.`;
+  const upcoming = overview.rows.filter(
+    (row) => !row.past && !row.subscription?.cancelled,
+  );
+  if (upcoming.length === 0) return "Nothing coming up.";
+
+  const next = upcoming[0];
+  const nextLine = `Next up: ${next.title}, ${formatDateWithWeekday(next.next)}.`;
+  const count = overview.activeSubscriptionCount;
+  if (count === 0) return nextLine;
+
+  const subscriptions = `${count} subscription${count === 1 ? "" : "s"}`;
+  return `About ${formatMoneyCompact(overview.monthlyCents)} a month across ${subscriptions}. ${nextLine}`;
 }
 
 export default async function RemindersPage() {

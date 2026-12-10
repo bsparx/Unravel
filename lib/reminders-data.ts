@@ -11,32 +11,39 @@ import {
   type SubscriptionCycle,
 } from "@/lib/subscriptions";
 
-export type ReminderView = {
-  id: string;
-  /** What kind of reminder this is. Today, always a subscription. */
-  type: ReminderType;
-  name: string;
+export type SubscriptionView = {
   amountCents: number;
   cycle: SubscriptionCycle;
-  /** The stored anchor. Edited in the form as "next renewal". */
-  renewsOn: Date;
   accountEmail: string | null;
   remindDaysBefore: number;
   note: string | null;
+  /** Set when cancelled. The row stays, struck through, and never alerts. */
   cancelled: boolean;
-  /** The first renewal on or after today. */
+};
+
+export type ReminderView = {
+  id: string;
+  type: ReminderType;
+  /** The task, or a subscription's name. */
+  title: string;
+  /** The day it's for. A subscription's is the renewal day its cycle counts from. */
+  date: Date;
+  /** The first day on or after today it applies. A plain reminder's is its date. */
   next: Date;
   daysUntil: number;
-  /** Inside its reminder window, and not cancelled. */
-  renewingSoon: boolean;
+  /** Due now and not cancelled: today for a plain reminder, inside its window for a subscription. */
+  due: boolean;
+  /** A plain reminder whose day has gone. */
+  past: boolean;
+  subscription: SubscriptionView | null;
 };
 
 export type RemindersOverview = {
-  /** Active ones by next renewal, then cancelled ones. */
+  /** Due and upcoming first, then past, then cancelled. */
   rows: ReminderView[];
   /** Active subscriptions normalised to a month, summed. */
   monthlyCents: number;
-  activeCount: number;
+  activeSubscriptionCount: number;
   today: Date;
 };
 
@@ -44,55 +51,68 @@ export async function getReminders(user: User): Promise<RemindersOverview> {
   const today = todayLocal(user.timezone);
   const rows = await prisma.reminder.findMany({
     where: { userId: user.id },
-    orderBy: [{ renewsOn: "asc" }, { createdAt: "asc" }],
+    include: { subscription: true },
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   });
 
   const views: ReminderView[] = rows.map((row) => {
-    const next = nextRenewal(row.renewsOn, row.cycle, today);
-    const cancelled = row.cancelledAt !== null;
+    const sub = row.subscription;
+    const next = sub ? nextRenewal(row.date, sub.cycle, today) : row.date;
+    const days = daysUntil(next, today);
+    const cancelled = sub !== null && sub.cancelledAt !== null;
     return {
       id: row.id,
       type: row.type,
-      name: row.name,
-      amountCents: row.amountCents,
-      cycle: row.cycle,
-      renewsOn: row.renewsOn,
-      accountEmail: row.accountEmail,
-      remindDaysBefore: row.remindDaysBefore,
-      note: row.note,
-      cancelled,
+      title: row.title,
+      date: row.date,
       next,
-      daysUntil: daysUntil(next, today),
-      renewingSoon:
-        !cancelled && isRenewingSoon(next, today, row.remindDaysBefore),
+      daysUntil: days,
+      due: sub
+        ? !cancelled && isRenewingSoon(next, today, sub.remindDaysBefore)
+        : days === 0,
+      past: !sub && days < 0,
+      subscription: sub
+        ? {
+            amountCents: sub.amountCents,
+            cycle: sub.cycle,
+            accountEmail: sub.accountEmail,
+            remindDaysBefore: sub.remindDaysBefore,
+            note: sub.note,
+            cancelled,
+          }
+        : null,
     };
   });
 
+  const rank = (view: ReminderView) =>
+    view.subscription?.cancelled ? 2 : view.past ? 1 : 0;
   views.sort(
-    (a, b) =>
-      Number(a.cancelled) - Number(b.cancelled) ||
-      a.next.getTime() - b.next.getTime(),
+    (a, b) => rank(a) - rank(b) || a.next.getTime() - b.next.getTime(),
   );
 
-  const active = views.filter((view) => !view.cancelled);
+  const activeSubs = views.flatMap((view) =>
+    view.subscription && !view.subscription.cancelled
+      ? [view.subscription]
+      : [],
+  );
   return {
     rows: views,
-    monthlyCents: active.reduce(
-      (total, view) => total + monthlyCostCents(view.amountCents, view.cycle),
+    monthlyCents: activeSubs.reduce(
+      (total, sub) => total + monthlyCostCents(sub.amountCents, sub.cycle),
       0,
     ),
-    activeCount: active.length,
+    activeSubscriptionCount: activeSubs.length,
     today,
   };
 }
 
-/** What /day warns about: active reminders inside their window. */
-export async function getRenewingSoon(
+/** What /day warns about: reminders due now. */
+export async function getDueReminders(
   user: User,
 ): Promise<{ rows: ReminderView[]; today: Date }> {
   const overview = await getReminders(user);
   return {
-    rows: overview.rows.filter((view) => view.renewingSoon),
+    rows: overview.rows.filter((view) => view.due),
     today: overview.today,
   };
 }

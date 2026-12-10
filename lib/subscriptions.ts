@@ -1,9 +1,9 @@
 /**
  * Subscription renewal math. Pure, so `pnpm verify` can exercise it.
  *
- * A subscription stores one known renewal day (the anchor) and a cycle. Every
- * later renewal is derived from that pair, never stored, so a subscription
- * can't go stale after it renews.
+ * A subscription keeps one known renewal day (the anchor, on its reminder) and
+ * a cycle. Every later renewal is derived from that pair, never stored, so a
+ * subscription can't go stale after it renews.
  *
  * All dates are LocalDates: the user's calendar day at UTC midnight.
  */

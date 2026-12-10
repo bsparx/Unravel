@@ -219,7 +219,7 @@ import {
 import { ENDING_SUMMARY_ITEM_ID, HEART_PRACTICE_LABELS } from "@/lib/stats-summary";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
-import { reminderSchema } from "@/lib/validation";
+import { reminderSchema, subscriptionSchema } from "@/lib/validation";
 import {
   isRenewingSoon,
   monthlyCostCents,
@@ -3743,28 +3743,39 @@ check("renewal reminders open N days out, today included", () => {
   assert.equal(monthlyCostCents(110_000, "MONTHLY"), 110_000);
 });
 
+check("reminders: a plain one is a task and a day, nothing else", () => {
+  const plain = { title: "Dentist appointment", date: "2026-12-18" };
+  assert.equal(reminderSchema.safeParse(plain).success, true);
+  assert.equal(reminderSchema.safeParse({ ...plain, title: " " }).success, false);
+  assert.equal(reminderSchema.safeParse({ ...plain, date: "" }).success, false);
+  assert.deepEqual(
+    Object.keys(reminderSchema.parse({ ...plain, amount: "1100", cycle: "MONTHLY" })).sort(),
+    ["date", "title"],
+  );
+});
+
 check("subscription form: email optional, but real when given", () => {
   const base = {
-    name: "Netflix",
+    title: "Netflix",
     amount: "1100",
     cycle: "MONTHLY",
-    renewsOn: "2026-10-20",
+    date: "2026-10-20",
     remindDaysBefore: "7",
   };
-  assert.equal(reminderSchema.safeParse(base).success, true);
-  assert.equal(reminderSchema.safeParse({ ...base, accountEmail: "" }).success, true);
+  assert.equal(subscriptionSchema.safeParse(base).success, true);
+  assert.equal(subscriptionSchema.safeParse({ ...base, accountEmail: "" }).success, true);
   assert.equal(
-    reminderSchema.safeParse({ ...base, accountEmail: "me@work.pk" }).success,
+    subscriptionSchema.safeParse({ ...base, accountEmail: "me@work.pk" }).success,
     true,
   );
   assert.equal(
-    reminderSchema.safeParse({ ...base, accountEmail: "not-an-email" }).success,
+    subscriptionSchema.safeParse({ ...base, accountEmail: "not-an-email" }).success,
     false,
   );
-  assert.equal(reminderSchema.safeParse({ ...base, name: " " }).success, false);
-  assert.equal(reminderSchema.safeParse({ ...base, renewsOn: "" }).success, false);
+  assert.equal(subscriptionSchema.safeParse({ ...base, title: " " }).success, false);
+  assert.equal(subscriptionSchema.safeParse({ ...base, date: "" }).success, false);
   assert.equal(
-    reminderSchema.safeParse({ ...base, remindDaysBefore: "200" }).success,
+    subscriptionSchema.safeParse({ ...base, remindDaysBefore: "200" }).success,
     false,
   );
 });
