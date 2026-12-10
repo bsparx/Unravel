@@ -563,6 +563,261 @@ async function resolveIou(
   return chosen;
 }
 
+export type CreateBudgetResult =
+  | {
+      ok: true;
+      id: string;
+      name: string;
+      amountCents: number;
+      amount: string;
+      startsOn: string;
+      endsOn: string;
+    }
+  | ToolError;
+
+export type EditBudgetResult =
+  | {
+      ok: true;
+      id: string;
+      name: string;
+      amountCents: number;
+      amount: string;
+      startsOn: string;
+      endsOn: string;
+      spentCents: number;
+      spent: string;
+      remaining: string;
+      unassignedCount: number;
+    }
+  | ToolError;
+
+export type DeleteBudgetResult =
+  | { ok: true; id: string; name: string; unassignedCount: number }
+  | ToolError;
+
+/**
+ * A budget by id or name, without the date-range rule `resolveBudget`
+ * enforces for assigning expenses: editing or deleting an envelope isn't an
+ * entry on a date. Ambiguous names come back as an error with candidates.
+ */
+async function resolveAnyBudget(
+  userId: string,
+  ref: string,
+): Promise<
+  | { id: string; name: string; amountCents: number; startsOn: Date; endsOn: Date }
+  | ToolError
+> {
+  const select = {
+    id: true,
+    name: true,
+    amountCents: true,
+    startsOn: true,
+    endsOn: true,
+  } as const;
+
+  const byId = await prisma.moneyBudget.findFirst({
+    where: { id: ref, userId, archivedAt: null },
+    select,
+  });
+  if (byId) return byId;
+
+  const byName = await prisma.moneyBudget.findMany({
+    where: { userId, archivedAt: null, name: { equals: ref, mode: "insensitive" } },
+    select,
+  });
+  if (byName.length > 1) {
+    return {
+      ok: false,
+      error: `More than one budget is named "${ref}". Ask which one, or use its id.`,
+      available: byName.map(
+        (row) => `${row.name} (${toISODate(row.startsOn)} to ${toISODate(row.endsOn)}, id ${row.id})`,
+      ),
+    };
+  }
+  if (byName.length === 1) return byName[0];
+
+  const available = await prisma.moneyBudget.findMany({
+    where: { userId, archivedAt: null },
+    orderBy: { startsOn: "desc" },
+    select: { name: true },
+  });
+  return {
+    ok: false,
+    error: `"${ref}" is not one of the user's budgets. Use listBudgets and pick an exact name or id.`,
+    available: available.map((row) => row.name),
+  };
+}
+
+export type EditExpenseResult =
+  | {
+      ok: true;
+      id: string;
+      amountCents: number;
+      amount: string;
+      categoryName: string;
+      accountName: string | null;
+      budgetName: string | null;
+      /** True when this edit took the expense out of a budget (explicitly, or because a new date fell outside it). */
+      budgetRemoved?: boolean;
+      date: string;
+      note: string | null;
+    }
+  | ToolError;
+
+/**
+ * Edit one expense the way the expense form would: every changed reference
+ * is re-resolved ownership-scoped, the budget must cover the resulting
+ * date, and a date move that leaves the current budget's range unassigns
+ * the expense (reported via `budgetRemoved`) instead of silently breaking
+ * the envelope rule.
+ */
+async function editExpense(
+  user: User,
+  input: {
+    expenseId: string;
+    amount?: number;
+    category?: string;
+    account?: string;
+    budget?: string;
+    date?: string;
+    note?: string;
+  },
+): Promise<EditExpenseResult> {
+  const hasChange =
+    input.amount !== undefined ||
+    input.category !== undefined ||
+    input.account !== undefined ||
+    input.budget !== undefined ||
+    input.date !== undefined ||
+    input.note !== undefined;
+  if (!hasChange) {
+    return {
+      ok: false,
+      error:
+        "Nothing to change: give a new amount, category, account, budget, date or note.",
+    };
+  }
+
+  const existing = await prisma.moneyTransaction.findFirst({
+    where: { id: input.expenseId, userId: user.id },
+    include: {
+      category: { select: { name: true, kind: true } },
+      account: { select: { name: true } },
+      budget: { select: { id: true, name: true, startsOn: true, endsOn: true } },
+    },
+  });
+  if (!existing) {
+    return {
+      ok: false,
+      error:
+        "No expense with that id. Fetch the entries first (getMonthlyExpenses or getPeriodBreakdown) and use an exact entry id from them.",
+    };
+  }
+  if (existing.category.kind !== "EXPENSE") {
+    return {
+      ok: false,
+      error:
+        "That entry is income, not an expense, so editExpense can't change it.",
+    };
+  }
+
+  let amountCents = existing.amountCents;
+  if (input.amount !== undefined) {
+    amountCents = Math.round(input.amount * 100);
+    if (amountCents < 1 || amountCents > MAX_AMOUNT_CENTS) {
+      return {
+        ok: false,
+        error: `Amount ${input.amount} PKR is out of range (max Rs ${MAX_AMOUNT_CENTS / 100}).`,
+      };
+    }
+  }
+
+  let date = existing.date;
+  if (input.date !== undefined) {
+    const parsed = parseLocalDate(input.date);
+    if (!parsed) {
+      return {
+        ok: false,
+        error: `"${input.date}" is not a valid date. Use YYYY-MM-DD, or omit it to keep the date.`,
+      };
+    }
+    date = parsed;
+  }
+
+  let categoryName = existing.category.name;
+  let categoryId = existing.categoryId;
+  if (input.category !== undefined) {
+    const resolved = await resolveCategory(user.id, "EXPENSE", input.category);
+    if (isToolError(resolved)) return resolved;
+    categoryId = resolved.id;
+    categoryName = resolved.name;
+  }
+
+  let accountId = existing.accountId;
+  let accountName: string | null = existing.account?.name ?? null;
+  if (input.account !== undefined) {
+    const resolved = await resolveAccount(user.id, input.account);
+    if (isToolError(resolved)) return resolved;
+    accountId = resolved.id;
+    accountName = resolved.name;
+  }
+
+  // Budget tri-state: omit = keep (unassigning only if a new date leaves the
+  // current budget's range), 'none' = remove, anything else = assign.
+  let budgetId: string | null = existing.budgetId;
+  let budgetName: string | null = existing.budget?.name ?? null;
+  let budgetRemoved = false;
+  const budgetRef = input.budget?.trim().toLowerCase();
+  if (input.budget !== undefined && ["none", "no", "null", "remove"].includes(budgetRef ?? "")) {
+    budgetRemoved = existing.budgetId !== null;
+    budgetId = null;
+    budgetName = null;
+  } else if (input.budget !== undefined) {
+    const resolved = await resolveBudget(user.id, input.budget, date);
+    if (isToolError(resolved)) return resolved;
+    budgetId = resolved.id;
+    budgetName = resolved.name;
+  } else if (
+    input.date !== undefined &&
+    existing.budget &&
+    (date < existing.budget.startsOn || date > existing.budget.endsOn)
+  ) {
+    budgetRemoved = true;
+    budgetId = null;
+    budgetName = null;
+  }
+
+  const note =
+    input.note === undefined
+      ? existing.note
+      : input.note.trim()
+        ? input.note.trim().slice(0, 200)
+        : null;
+
+  const { count } = await prisma.moneyTransaction.updateMany({
+    where: { id: existing.id, userId: user.id },
+    data: { amountCents, categoryId, accountId, budgetId, date, note },
+  });
+  if (count === 0) {
+    return { ok: false, error: "That expense is gone." };
+  }
+
+  revalidateBudgetViews();
+
+  return {
+    ok: true,
+    id: existing.id,
+    amountCents,
+    amount: fmt(amountCents),
+    categoryName,
+    accountName,
+    budgetName,
+    ...(budgetRemoved ? { budgetRemoved: true } : {}),
+    date: toISODate(date),
+    note,
+  };
+}
+
 // --------------------------------------------------------------------- tools
 
 export function createBudgetTools(user: User) {
@@ -668,6 +923,240 @@ export function createBudgetTools(user: User) {
           .describe("Short note on where it came from, if the user gave one."),
       }),
       execute: async (input) => addTransaction(user, "INCOME", input),
+    }),
+
+    createBudget: tool({
+      description:
+        "Create a new budget (spending envelope) for the user: a name, a target amount in PKR rupees, and an inclusive date range (startsOn to endsOn, YYYY-MM-DD). Requires the user's approval in the UI before anything is saved. If the user names a month ('a budget for December'), use its first and last day; if the amount or either date is genuinely unclear, ask first (see your instructions) instead of guessing dates. An expense only counts against this budget when its date falls inside the range.",
+      inputSchema: z.object({
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(40)
+          .describe("Budget name, e.g. 'Groceries — December' or 'Trip to Hunza'."),
+        amount: rupees,
+        startsOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .describe("First day the budget covers, YYYY-MM-DD (inclusive)."),
+        endsOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .describe("Last day the budget covers, YYYY-MM-DD (inclusive). Must not be before startsOn."),
+      }),
+      execute: async (input): Promise<CreateBudgetResult> => {
+        const amountCents = Math.round(input.amount * 100);
+        if (amountCents < 1 || amountCents > MAX_AMOUNT_CENTS) {
+          return {
+            ok: false,
+            error: `Amount ${input.amount} PKR is out of range (max Rs ${MAX_AMOUNT_CENTS / 100}).`,
+          };
+        }
+        const startsOn = parseLocalDate(input.startsOn);
+        const endsOn = parseLocalDate(input.endsOn);
+        if (!startsOn || !endsOn) {
+          return { ok: false, error: "Those dates didn't parse. Use YYYY-MM-DD." };
+        }
+        if (endsOn < startsOn) {
+          return { ok: false, error: "The budget ends before it starts. Check the dates." };
+        }
+        const created = await prisma.moneyBudget.create({
+          data: {
+            userId: user.id,
+            name: input.name.trim().slice(0, 40),
+            amountCents,
+            startsOn,
+            endsOn,
+          },
+          select: { id: true, name: true, amountCents: true, startsOn: true, endsOn: true },
+        });
+        revalidateBudgetViews();
+        return {
+          ok: true,
+          id: created.id,
+          name: created.name,
+          amountCents: created.amountCents,
+          amount: fmt(created.amountCents),
+          startsOn: toISODate(created.startsOn),
+          endsOn: toISODate(created.endsOn),
+        };
+      },
+    }),
+
+    editExpense: tool({
+      description:
+        "Edit one existing expense: change its amount, category, account, budget assignment, date or note. Identify it ONLY by the exact expense id you saw in getMonthlyExpenses or getPeriodBreakdown entries — fetch those first if you don't have the id, and never guess an id or assume 'the latest one' when several could match (ask instead). Requires the user's approval in the UI before anything changes. Omit a field to leave it unchanged. For budget: give a budget name/id to assign, the string 'none' to remove it from its budget, or omit to keep the current one. Empty note ('') clears the note. Expenses only — an income id will be refused.",
+      inputSchema: z.object({
+        expenseId: z
+          .string()
+          .min(1)
+          .describe(
+            "The exact expense entry id from getMonthlyExpenses or getPeriodBreakdown. Never invent one.",
+          ),
+        description: z
+          .string()
+          .max(120)
+          .optional()
+          .describe(
+            "Short human label for the approval card, e.g. 'Groceries Rs 500, 10 Dec 2026'. Optional; not used to find the expense.",
+          ),
+        amount: rupees.optional(),
+        category: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("New expense category name or id. Omit to keep."),
+        account: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("New account name or id. Omit to keep."),
+        budget: z
+          .string()
+          .optional()
+          .describe(
+            "Budget envelope name or id to assign; 'none' removes the expense from its budget. Omit to keep the current budget.",
+          ),
+        date: dateField,
+        note: z
+          .string()
+          .max(200)
+          .optional()
+          .describe("New note. Empty string clears the note. Omit to keep."),
+      }),
+      execute: async (input): Promise<EditExpenseResult> =>
+        editExpense(user, input),
+    }),
+
+    editBudget: tool({
+      description:
+        "Edit one existing budget envelope: rename it, change its target amount, or move its dates. Identify it by the exact name or id from listBudgets. Requires the user's approval in the UI before anything changes. Omit a field to leave it unchanged. If the dates shrink, expenses that now fall outside the range are kept but unassigned from the budget (reported in the result). For taking one expense out of a budget, use editExpense with budget 'none' instead.",
+      inputSchema: z.object({
+        budget: z
+          .string()
+          .min(1)
+          .describe("The budget's exact name or id from listBudgets."),
+        name: z.string().trim().min(1).max(40).optional().describe("New name. Omit to keep."),
+        amount: rupees.optional(),
+        startsOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("New first day, YYYY-MM-DD. Omit to keep."),
+        endsOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("New last day, YYYY-MM-DD. Omit to keep."),
+      }),
+      execute: async (input): Promise<EditBudgetResult> => {
+        const current = await resolveAnyBudget(user.id, input.budget);
+        if (isToolError(current)) return current;
+
+        const hasChange =
+          input.name !== undefined ||
+          input.amount !== undefined ||
+          input.startsOn !== undefined ||
+          input.endsOn !== undefined;
+        if (!hasChange) {
+          return {
+            ok: false,
+            error: "Nothing to change: give a new name, amount, start or end date.",
+          };
+        }
+
+        const startsOn = input.startsOn ? parseLocalDate(input.startsOn) : current.startsOn;
+        const endsOn = input.endsOn ? parseLocalDate(input.endsOn) : current.endsOn;
+        if (!startsOn || !endsOn) {
+          return { ok: false, error: "Those dates didn't parse. Use YYYY-MM-DD." };
+        }
+        if (endsOn < startsOn) {
+          return { ok: false, error: "The budget would end before it starts. Check the dates." };
+        }
+
+        let amountCents = current.amountCents;
+        if (input.amount !== undefined) {
+          amountCents = Math.round(input.amount * 100);
+          if (amountCents < 1 || amountCents > MAX_AMOUNT_CENTS) {
+            return {
+              ok: false,
+              error: `Amount ${input.amount} PKR is out of range (max Rs ${MAX_AMOUNT_CENTS / 100}).`,
+            };
+          }
+        }
+        const name = input.name?.trim() || current.name;
+
+        const [updated, unassigned] = await prisma.$transaction([
+          prisma.moneyBudget.updateMany({
+            where: { id: current.id, userId: user.id },
+            data: { name, amountCents, startsOn, endsOn },
+          }),
+          // Same rule as the budget page's update: an expense outside the new
+          // range stops counting against it, but the entry itself stays.
+          prisma.moneyTransaction.updateMany({
+            where: {
+              userId: user.id,
+              budgetId: current.id,
+              OR: [{ date: { lt: startsOn } }, { date: { gt: endsOn } }],
+            },
+            data: { budgetId: null },
+          }),
+        ]);
+        if (updated.count === 0) {
+          return { ok: false, error: "That budget is gone." };
+        }
+
+        const spent = await prisma.moneyTransaction.aggregate({
+          where: { userId: user.id, budgetId: current.id },
+          _sum: { amountCents: true },
+        });
+        const spentCents = spent._sum.amountCents ?? 0;
+        revalidateBudgetViews();
+        return {
+          ok: true,
+          id: current.id,
+          name,
+          amountCents,
+          amount: fmt(amountCents),
+          startsOn: toISODate(startsOn),
+          endsOn: toISODate(endsOn),
+          spentCents,
+          spent: fmt(spentCents),
+          remaining: fmt(amountCents - spentCents),
+          unassignedCount: unassigned.count,
+        };
+      },
+    }),
+
+    deleteBudget: tool({
+      description:
+        "Permanently delete a budget envelope. The expenses assigned to it are KEPT and simply stop counting against it (the result says how many). Requires the user's approval in the UI. Identify it by the exact name or id from listBudgets. Only use this when the user clearly wants the envelope gone for good; to just take one expense out of a budget, use editExpense with budget 'none'.",
+      inputSchema: z.object({
+        budget: z
+          .string()
+          .min(1)
+          .describe("The budget's exact name or id from listBudgets."),
+      }),
+      execute: async ({ budget }): Promise<DeleteBudgetResult> => {
+        const current = await resolveAnyBudget(user.id, budget);
+        if (isToolError(current)) return current;
+
+        const unassignedCount = await prisma.moneyTransaction.count({
+          where: { userId: user.id, budgetId: current.id },
+        });
+        // MoneyTransaction.budget is SetNull, so the entries survive intact.
+        await prisma.moneyBudget.deleteMany({
+          where: { id: current.id, userId: user.id },
+        });
+        revalidateBudgetViews();
+        return {
+          ok: true,
+          id: current.id,
+          name: current.name,
+          unassignedCount,
+        };
+      },
     }),
 
     getWeeklyStats: tool({

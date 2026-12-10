@@ -85,7 +85,7 @@ const RAIL_EXTRA = [
   { href: "/timer", label: "Timer", icon: Timer },
   { href: "/stats", label: "Statistics", icon: BarChart3 },
   { href: "/budget", label: "Budget", icon: Wallet },
-  { href: "/subscriptions", label: "Subscriptions", icon: CalendarClock },
+  { href: "/reminders", label: "Reminders", icon: CalendarClock },
   { href: "/close", label: "Close the day", icon: Moon },
 ] as const;
 

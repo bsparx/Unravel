@@ -433,7 +433,7 @@ model User {
   moneyAccounts       MoneyAccount[]
   transfers           AccountTransfer[]
   moneyDebts          MoneyDebt[]
-  subscriptions       Subscription[]
+  reminders           Reminder[]
   exerciseRoutines    ExerciseRoutine[]
   prayerChecks        PrayerCheck[]
   shadowPatterns      ShadowPattern[]
@@ -1550,7 +1550,16 @@ enum SubscriptionCycle {
   YEARLY
 }
 
-/// Something that bills you on a cycle: Netflix, a domain, a gym.
+/// What kind of thing a reminder is. A subscription is the first: it bills on
+/// a cycle. New kinds grow here as they're built, and `type` says which
+/// fields a row actually uses.
+enum ReminderType {
+  SUBSCRIPTION
+}
+
+/// Something that should surface on a future day. Today every reminder is a
+/// subscription (Netflix, a domain, a gym); the type is what keeps that a
+/// detail of the reminder rather than the whole model.
 ///
 /// `renewsOn` is an anchor, not "the next date": one renewal day you know,
 /// from which every later one is derived by the cycle (lib/subscriptions.ts).
@@ -1559,11 +1568,12 @@ enum SubscriptionCycle {
 ///
 /// Rupees only, like the rest of the money code. Not a MoneyTransaction:
 /// a renewal that hasn't happened yet has moved no money.
-model Subscription {
+model Reminder {
   id     String @id @default(cuid())
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  type             ReminderType      @default(SUBSCRIPTION)
   name             String
   /// What the next renewal will charge, in paise.
   amountCents      Int

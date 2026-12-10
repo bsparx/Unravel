@@ -219,7 +219,7 @@ import {
 import { ENDING_SUMMARY_ITEM_ID, HEART_PRACTICE_LABELS } from "@/lib/stats-summary";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
-import { subscriptionSchema } from "@/lib/validation";
+import { reminderSchema } from "@/lib/validation";
 import {
   isRenewingSoon,
   monthlyCostCents,
@@ -3751,20 +3751,20 @@ check("subscription form: email optional, but real when given", () => {
     renewsOn: "2026-10-20",
     remindDaysBefore: "7",
   };
-  assert.equal(subscriptionSchema.safeParse(base).success, true);
-  assert.equal(subscriptionSchema.safeParse({ ...base, accountEmail: "" }).success, true);
+  assert.equal(reminderSchema.safeParse(base).success, true);
+  assert.equal(reminderSchema.safeParse({ ...base, accountEmail: "" }).success, true);
   assert.equal(
-    subscriptionSchema.safeParse({ ...base, accountEmail: "me@work.pk" }).success,
+    reminderSchema.safeParse({ ...base, accountEmail: "me@work.pk" }).success,
     true,
   );
   assert.equal(
-    subscriptionSchema.safeParse({ ...base, accountEmail: "not-an-email" }).success,
+    reminderSchema.safeParse({ ...base, accountEmail: "not-an-email" }).success,
     false,
   );
-  assert.equal(subscriptionSchema.safeParse({ ...base, name: " " }).success, false);
-  assert.equal(subscriptionSchema.safeParse({ ...base, renewsOn: "" }).success, false);
+  assert.equal(reminderSchema.safeParse({ ...base, name: " " }).success, false);
+  assert.equal(reminderSchema.safeParse({ ...base, renewsOn: "" }).success, false);
   assert.equal(
-    subscriptionSchema.safeParse({ ...base, remindDaysBefore: "200" }).success,
+    reminderSchema.safeParse({ ...base, remindDaysBefore: "200" }).success,
     false,
   );
 });

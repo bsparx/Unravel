@@ -27,16 +27,7 @@ import {
 } from "../actions";
 import { BudgetForm } from "./budget-form";
 import type { Budget, BudgetDetail } from "../_lib/queries";
-
-function periodLabel(budget: Budget): string {
-  const startDay = budget.startsOn.getUTCDate();
-  const sameMonth =
-    budget.startsOn.getUTCMonth() === budget.endsOn.getUTCMonth() &&
-    budget.startsOn.getUTCFullYear() === budget.endsOn.getUTCFullYear();
-  return sameMonth
-    ? `${startDay} – ${formatDate(budget.endsOn)}`
-    : `${formatDate(budget.startsOn)} – ${formatDate(budget.endsOn)}`;
-}
+import { periodLabel } from "../_lib/budget-view";
 
 /**
  * The drill-in for one envelope: where it stands, what's in it, and the few

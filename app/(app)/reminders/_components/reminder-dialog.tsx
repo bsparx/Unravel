@@ -26,13 +26,13 @@ import { cn } from "@/lib/utils";
 import { idleState } from "@/lib/validation";
 
 import {
-  createSubscription,
-  deleteSubscription,
-  toggleSubscriptionCancelled,
-  updateSubscription,
+  createReminder,
+  deleteReminder,
+  toggleReminderCancelled,
+  updateReminder,
 } from "../actions";
 
-export type SubscriptionDraft = {
+export type ReminderDraft = {
   id?: string;
   name: string;
   amountCents: number;
@@ -60,20 +60,21 @@ function rupeesInput(amountCents: number): string {
 }
 
 /**
- * Add or edit a subscription. Same contract as the budget dialogs: keyed by
+ * Add or edit a reminder. Today every reminder is a subscription, so the form
+ * asks subscription questions. Same contract as the budget dialogs: keyed by
  * the draft at the call site, plain `useState` initialisers, no effect
  * copying props.
  */
-export function SubscriptionDialog({
+export function ReminderDialog({
   draft,
   onClose,
 }: {
-  draft: SubscriptionDraft;
+  draft: ReminderDraft;
   onClose: () => void;
 }) {
   const editing = Boolean(draft.id);
   const [state, formAction, pending] = useActionState(
-    editing ? updateSubscription : createSubscription,
+    editing ? updateReminder : createReminder,
     idleState,
   );
 
@@ -110,12 +111,12 @@ export function SubscriptionDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-display">
-            {editing ? `Edit ${draft.name}` : "New subscription"}
+            {editing ? `Edit ${draft.name}` : "New reminder"}
           </DialogTitle>
           <DialogDescription>
             {editing
               ? "Change the price, date or account when they change."
-              : "What it is, what it costs, and when it next renews."}
+              : "A subscription: what it is, what it costs, and when it next renews."}
           </DialogDescription>
         </DialogHeader>
 
@@ -133,9 +134,9 @@ export function SubscriptionDialog({
           />
 
           <div className="space-y-1.5">
-            <Label htmlFor="sub-name">Name</Label>
+            <Label htmlFor="reminder-name">Name</Label>
             <Input
-              id="sub-name"
+              id="reminder-name"
               name="name"
               autoComplete="off"
               autoFocus={!editing}
@@ -152,13 +153,13 @@ export function SubscriptionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="sub-amount">Renewal price</Label>
+            <Label htmlFor="reminder-amount">Renewal price</Label>
             <div className="relative">
               <span className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2 text-label">
                 Rs
               </span>
               <Input
-                id="sub-amount"
+                id="reminder-amount"
                 name="amount"
                 inputMode="decimal"
                 autoComplete="off"
@@ -200,9 +201,9 @@ export function SubscriptionDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="sub-date">Next renewal</Label>
+              <Label htmlFor="reminder-date">Next renewal</Label>
               <Input
-                id="sub-date"
+                id="reminder-date"
                 type="date"
                 required
                 value={date}
@@ -215,10 +216,10 @@ export function SubscriptionDialog({
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="sub-remind">Remind me</Label>
+              <Label htmlFor="reminder-remind">Remind me</Label>
               <div className="relative">
                 <Input
-                  id="sub-remind"
+                  id="reminder-remind"
                   name="remindDaysBefore"
                   type="number"
                   inputMode="numeric"
@@ -241,9 +242,9 @@ export function SubscriptionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="sub-email">Account email</Label>
+            <Label htmlFor="reminder-email">Account email</Label>
             <Input
-              id="sub-email"
+              id="reminder-email"
               name="accountEmail"
               type="email"
               autoComplete="off"
@@ -260,9 +261,9 @@ export function SubscriptionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="sub-note">Note</Label>
+            <Label htmlFor="reminder-note">Note</Label>
             <Input
-              id="sub-note"
+              id="reminder-note"
               name="note"
               maxLength={200}
               value={note}
@@ -279,7 +280,7 @@ export function SubscriptionDialog({
                   description="It's removed completely. To stop tracking it but keep the record, mark it cancelled instead."
                   confirmLabel="Delete it"
                   onConfirm={async () => {
-                    await withId(deleteSubscription);
+                    await withId(deleteReminder);
                     toast.success("Deleted.");
                     onClose();
                   }}
@@ -301,7 +302,7 @@ export function SubscriptionDialog({
                   variant="ghost"
                   size="sm"
                   onClick={async () => {
-                    await withId(toggleSubscriptionCancelled);
+                    await withId(toggleReminderCancelled);
                     toast.success(
                       draft.cancelled ? "Reactivated." : "Marked cancelled.",
                     );

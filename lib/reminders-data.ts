@@ -2,7 +2,7 @@ import "server-only";
 
 import { todayLocal } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import type { User } from "@/lib/generated/prisma/client";
+import type { ReminderType, User } from "@/lib/generated/prisma/client";
 import {
   daysUntil,
   isRenewingSoon,
@@ -11,8 +11,10 @@ import {
   type SubscriptionCycle,
 } from "@/lib/subscriptions";
 
-export type SubscriptionView = {
+export type ReminderView = {
   id: string;
+  /** What kind of reminder this is. Today, always a subscription. */
+  type: ReminderType;
   name: string;
   amountCents: number;
   cycle: SubscriptionCycle;
@@ -29,29 +31,28 @@ export type SubscriptionView = {
   renewingSoon: boolean;
 };
 
-export type SubscriptionsOverview = {
+export type RemindersOverview = {
   /** Active ones by next renewal, then cancelled ones. */
-  rows: SubscriptionView[];
+  rows: ReminderView[];
   /** Active subscriptions normalised to a month, summed. */
   monthlyCents: number;
   activeCount: number;
   today: Date;
 };
 
-export async function getSubscriptions(
-  user: User,
-): Promise<SubscriptionsOverview> {
+export async function getReminders(user: User): Promise<RemindersOverview> {
   const today = todayLocal(user.timezone);
-  const rows = await prisma.subscription.findMany({
+  const rows = await prisma.reminder.findMany({
     where: { userId: user.id },
     orderBy: [{ renewsOn: "asc" }, { createdAt: "asc" }],
   });
 
-  const views: SubscriptionView[] = rows.map((row) => {
+  const views: ReminderView[] = rows.map((row) => {
     const next = nextRenewal(row.renewsOn, row.cycle, today);
     const cancelled = row.cancelledAt !== null;
     return {
       id: row.id,
+      type: row.type,
       name: row.name,
       amountCents: row.amountCents,
       cycle: row.cycle,
@@ -85,11 +86,11 @@ export async function getSubscriptions(
   };
 }
 
-/** What /day warns about: active subscriptions inside their window. */
+/** What /day warns about: active reminders inside their window. */
 export async function getRenewingSoon(
   user: User,
-): Promise<{ rows: SubscriptionView[]; today: Date }> {
-  const overview = await getSubscriptions(user);
+): Promise<{ rows: ReminderView[]; today: Date }> {
+  const overview = await getReminders(user);
   return {
     rows: overview.rows.filter((view) => view.renewingSoon),
     today: overview.today,

@@ -9,20 +9,20 @@ import { MAX_AMOUNT_CENTS, parseMoneyToCents } from "@/lib/money";
 import {
   fieldErrorsFrom,
   formValues,
-  subscriptionIdSchema,
-  subscriptionSchema,
+  reminderIdSchema,
+  reminderSchema,
   type ActionState,
 } from "@/lib/validation";
 
-/** Every surface that reads subscriptions: the page, the /day alert, budget. */
-function revalidateSubscriptionViews() {
-  revalidatePath("/subscriptions");
+/** Every surface that reads reminders: the page, the /day alert, budget. */
+function revalidateReminderViews() {
+  revalidatePath("/reminders");
   revalidatePath("/day");
   revalidatePath("/days");
   revalidatePath("/budget");
 }
 
-type ParsedSubscription =
+type ParsedReminder =
   | {
       ok: true;
       id?: string;
@@ -39,8 +39,8 @@ type ParsedSubscription =
   | { ok: false; state: ActionState };
 
 /** Shared by create and update: the schema, then the amount and date. */
-function parseSubscription(formData: FormData): ParsedSubscription {
-  const parsed = subscriptionSchema.safeParse(formValues(formData));
+function parseReminder(formData: FormData): ParsedReminder {
+  const parsed = reminderSchema.safeParse(formValues(formData));
   if (!parsed.success) {
     return {
       ok: false,
@@ -83,42 +83,42 @@ function parseSubscription(formData: FormData): ParsedSubscription {
   };
 }
 
-export async function createSubscription(
+export async function createReminder(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = parseSubscription(formData);
+  const parsed = parseReminder(formData);
   if (!parsed.ok) return parsed.state;
 
-  await prisma.subscription.create({
-    data: { userId: user.id, ...parsed.data },
+  await prisma.reminder.create({
+    data: { userId: user.id, type: "SUBSCRIPTION", ...parsed.data },
   });
 
-  revalidateSubscriptionViews();
+  revalidateReminderViews();
   return { status: "success", message: `${parsed.data.name} added.` };
 }
 
-export async function updateSubscription(
+export async function updateReminder(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = parseSubscription(formData);
+  const parsed = parseReminder(formData);
   if (!parsed.ok) return parsed.state;
   if (!parsed.id) {
-    return { status: "error", message: "Which subscription was that?" };
+    return { status: "error", message: "Which reminder was that?" };
   }
 
-  const { count } = await prisma.subscription.updateMany({
+  const { count } = await prisma.reminder.updateMany({
     where: { id: parsed.id, userId: user.id },
     data: parsed.data,
   });
   if (count === 0) {
-    return { status: "error", message: "That subscription is gone." };
+    return { status: "error", message: "That reminder is gone." };
   }
 
-  revalidateSubscriptionViews();
+  revalidateReminderViews();
   return { status: "success", message: "Saved." };
 }
 
@@ -126,34 +126,34 @@ export async function updateSubscription(
  * Cancel, or bring back. A toggle so a mis-tap is undoable; the row stays
  * either way, because "what was I paying for in March" is worth keeping.
  */
-export async function toggleSubscriptionCancelled(
+export async function toggleReminderCancelled(
   formData: FormData,
 ): Promise<void> {
   const user = await requireUser();
-  const parsed = subscriptionIdSchema.safeParse(formValues(formData));
+  const parsed = reminderIdSchema.safeParse(formValues(formData));
   if (!parsed.success) return;
 
-  const existing = await prisma.subscription.findFirst({
+  const existing = await prisma.reminder.findFirst({
     where: { id: parsed.data.id, userId: user.id },
     select: { cancelledAt: true },
   });
   if (!existing) return;
 
-  await prisma.subscription.updateMany({
+  await prisma.reminder.updateMany({
     where: { id: parsed.data.id, userId: user.id },
     data: { cancelledAt: existing.cancelledAt ? null : new Date() },
   });
-  revalidateSubscriptionViews();
+  revalidateReminderViews();
 }
 
-/** For a subscription that should never have been entered. */
-export async function deleteSubscription(formData: FormData): Promise<void> {
+/** For a reminder that should never have been entered. */
+export async function deleteReminder(formData: FormData): Promise<void> {
   const user = await requireUser();
-  const parsed = subscriptionIdSchema.safeParse(formValues(formData));
+  const parsed = reminderIdSchema.safeParse(formValues(formData));
   if (!parsed.success) return;
 
-  await prisma.subscription.deleteMany({
+  await prisma.reminder.deleteMany({
     where: { id: parsed.data.id, userId: user.id },
   });
-  revalidateSubscriptionViews();
+  revalidateReminderViews();
 }

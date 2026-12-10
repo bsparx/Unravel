@@ -7,27 +7,27 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { formatDateWithWeekday, toISODate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import type { ReminderView } from "@/lib/reminders-data";
 import { describeCycle, renewalLabel } from "@/lib/subscriptions";
-import type { SubscriptionView } from "@/lib/subscriptions-data";
 import { cn } from "@/lib/utils";
 
-import { SubscriptionDialog, type SubscriptionDraft } from "./subscription-dialog";
+import { ReminderDialog, type ReminderDraft } from "./reminder-dialog";
 
 /**
  * The page body. Three groups, read top to bottom in the order they matter:
  * what renews inside its reminder window, everything else that's active
  * (soonest first), and the cancelled ones folded away at the bottom.
  */
-export function SubscriptionList({
+export function ReminderList({
   rows,
   todayISO,
   headline,
 }: {
-  rows: SubscriptionView[];
+  rows: ReminderView[];
   todayISO: string;
   headline: string;
 }) {
-  const [draft, setDraft] = useState<SubscriptionDraft | null>(null);
+  const [draft, setDraft] = useState<ReminderDraft | null>(null);
   const today = new Date(`${todayISO}T00:00:00Z`);
 
   const soon = rows.filter((row) => row.renewingSoon);
@@ -47,7 +47,7 @@ export function SubscriptionList({
       cancelled: false,
     });
 
-  const openEdit = (row: SubscriptionView) =>
+  const openEdit = (row: ReminderView) =>
     setDraft({
       id: row.id,
       name: row.name,
@@ -65,7 +65,7 @@ export function SubscriptionList({
     <>
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-display">Subscriptions</h1>
+          <h1 className="text-display">Reminders</h1>
           <p className="text-muted-foreground mt-1 max-w-[65ch] text-label">
             {headline}
           </p>
@@ -79,12 +79,12 @@ export function SubscriptionList({
       {rows.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title="No subscriptions yet"
-          description="Add what you pay for on a cycle. Your Day page will warn you before each one renews."
+          title="No reminders yet"
+          description="Add a subscription reminder: what you pay for on a cycle. Your Day page will warn you before each one renews."
           action={
             <Button size="sm" onClick={openNew}>
               <Plus className="size-4" aria-hidden />
-              Add a subscription
+              Add a reminder
             </Button>
           }
         />
@@ -118,10 +118,10 @@ export function SubscriptionList({
 
           {later.length > 0 && (
             <section
-              aria-labelledby="active-subs"
+              aria-labelledby="active-reminders"
               className="border-border bg-card rounded-lg border"
             >
-              <h2 id="active-subs" className="text-title border-b px-4 py-3">
+              <h2 id="active-reminders" className="text-title border-b px-4 py-3">
                 {soon.length > 0 ? "Later" : "Active"}
               </h2>
               <ul className="divide-y">
@@ -153,7 +153,7 @@ export function SubscriptionList({
       )}
 
       {draft && (
-        <SubscriptionDialog
+        <ReminderDialog
           key={draft.id ?? "new"}
           draft={draft}
           onClose={() => setDraft(null)}
@@ -169,11 +169,11 @@ function Row({
   urgent = false,
   onEdit,
 }: {
-  row: SubscriptionView;
+  row: ReminderView;
   /** The right-hand date line: relative when soon, a date otherwise. */
   when: string;
   urgent?: boolean;
-  onEdit: (row: SubscriptionView) => void;
+  onEdit: (row: ReminderView) => void;
 }) {
   return (
     <li>

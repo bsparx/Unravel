@@ -15,7 +15,7 @@ import {
 } from "@/lib/dates";
 import { getYesterdayEndingSummary } from "@/lib/ending-summary-data";
 import { getFrogDays } from "@/lib/frogs-data";
-import { getRenewingSoon } from "@/lib/subscriptions-data";
+import { getRenewingSoon } from "@/lib/reminders-data";
 import { getTodayView } from "@/lib/tasks";
 import { getBlocks } from "@/lib/time-blocks";
 

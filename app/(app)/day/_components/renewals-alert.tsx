@@ -2,8 +2,8 @@ import Link from "next/link";
 import { CalendarClock, ChevronRight } from "lucide-react";
 
 import { formatMoney } from "@/lib/money";
+import type { ReminderView } from "@/lib/reminders-data";
 import { renewalLabel } from "@/lib/subscriptions";
-import type { SubscriptionView } from "@/lib/subscriptions-data";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,7 +15,7 @@ export function RenewalsAlert({
   rows,
   today,
 }: {
-  rows: SubscriptionView[];
+  rows: ReminderView[];
   today: Date;
 }) {
   if (rows.length === 0) return null;
@@ -34,7 +34,7 @@ export function RenewalsAlert({
           {rows.length === 1 ? "Renewing soon" : `${rows.length} renewing soon`}
         </h2>
         <Link
-          href="/subscriptions"
+          href="/reminders"
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-0.5 rounded-md text-label transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           Manage

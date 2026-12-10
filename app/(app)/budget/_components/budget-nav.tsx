@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 const SECTIONS = [
   { href: "/budget", label: "Overview" },
+  { href: "/budget/budgets", label: "Budgets" },
   { href: "/budget/expenses", label: "Expenses" },
   { href: "/budget/income", label: "Income" },
   { href: "/budget/debts", label: "IOUs" },

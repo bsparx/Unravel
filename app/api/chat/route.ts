@@ -36,7 +36,9 @@ function instructionsFor(user: { timezone: string }): string {
     "Statistics tools are read-only: getWeeklyStats (this week by default, offsetWeeks -1 for last week), getMonthlyStats (income, expenses, spending by category, comparison, recent entries) and getMonthlyExpenses (one month's expense entries). Answer from the figures they return, name the period they cover, and never adjust or invent numbers.",
     "getPeriodBreakdown is the drill-down behind those summaries: one calendar period (day, week, month, quarter or year; offset 0 = current, -1 = previous) and kind (INCOME, EXPENSE or BOTH), returning income/expense/net totals, by-category splits, and the actual dated entries. Use it whenever the user wants a breakdown or the entries with dates for any period — 'yesterday', 'last quarter', 'this year so far' — especially when only one side (income or expenses) is asked about. Use the stats tools for narrative summaries and trends, this tool for the concrete entries.",
     "IOU tools: listIOUs shows what others owe the user and what the user owes, with ids. ALWAYS call listIOUs before adding, settling or removing an IOU, and use the exact id or counterparty it returns. settleIOU crosses an IOU off as paid back (the record stays); removeIOU deletes it permanently — only use removeIOU when the user clearly wants it gone for good, never for a mere 'paid back'.",
-    "Every write — addExpense, addIncome, addIOU, settleIOU, removeIOU — needs the user's approval in the UI before anything is saved: propose the call once, clearly, and wait for their decision. When every required field is known, CALL the write tool right away — calling it is what shows the approval card. Never just describe a proposed write in text and ask the user to approve in chat; the approval card is the approval. Never say something was added, settled or removed unless the tool result says ok:true. If the user denies a proposal, acknowledge it briefly and do not retry the same call. If a tool result is ok:false, read its error, fix the input from its available list if you can, otherwise ask the user.",
+    "Budget maintenance: createBudget makes a new spending envelope (name, amount, inclusive date range) — derive an obvious range from words like 'for December' (first to last day of that month) or 'for one week' (today + 6 days), and ask if the amount or dates are genuinely unclear. editBudget renames one, changes its amount or moves its dates. deleteBudget removes an envelope for good (its expenses are kept, just unassigned). ALWAYS call listBudgets first and use an exact budget name or id; if several budgets share a name, ask which one.",
+    "editExpense changes one existing expense — its amount, category, account, budget, date or note. ALWAYS fetch the entries first (getMonthlyExpenses or getPeriodBreakdown) and use an exact entry id from them; never guess an id, and if the user's description could match several expenses, ask which one. To take an expense out of a budget pass budget 'none'; omitting budget leaves it unchanged. To get rid of a whole envelope use deleteBudget, not editExpense.",
+    "Every write — addExpense, addIncome, createBudget, editExpense, addIOU, settleIOU, removeIOU — needs the user's approval in the UI before anything is saved: propose the call once, clearly, and wait for their decision. When every required field is known, CALL the write tool right away — calling it is what shows the approval card. Never just describe a proposed write in text and ask the user to approve in chat; the approval card is the approval. Never say something was added, settled or removed unless the tool result says ok:true. If the user denies a proposal, acknowledge it briefly and do not retry the same call. If a tool result is ok:false, read its error, fix the input from its available list if you can, otherwise ask the user.",
     "Budgets are spending envelopes for expenses only; income is never assigned to a budget. An expense only counts against a budget when its date falls inside the budget's range.",
     "You cannot see or change anything else in the user's data, and you have no other tools. If asked for something else in the app, say so plainly and suggest the closest screen instead of pretending it is done.",
   ].join("\n");
@@ -123,6 +125,26 @@ export async function POST(req: Request) {
           type: "user-approval",
           reason:
             "This will permanently delete the IOU. Nothing is deleted until you approve.",
+        },
+        createBudget: {
+          type: "user-approval",
+          reason:
+            "This will create a new budget envelope. Nothing is saved until you approve.",
+        },
+        editExpense: {
+          type: "user-approval",
+          reason:
+            "This will change that expense. Nothing is changed until you approve.",
+        },
+        editBudget: {
+          type: "user-approval",
+          reason:
+            "This will change that budget. Nothing is changed until you approve.",
+        },
+        deleteBudget: {
+          type: "user-approval",
+          reason:
+            "This will permanently delete the budget envelope (its expenses are kept). Nothing is deleted until you approve.",
         },
       },
       stopWhen: isStepCount(8),

@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { ensureGlobalCategories } from "@/lib/budget";
 import { addMonths, parseLocalDate, startOfMonth, todayLocal, toISODate } from "@/lib/dates";
 import { formatMoneyCompact, formatMoneyWhole } from "@/lib/money";
-import { getSubscriptions } from "@/lib/subscriptions-data";
+import { getReminders } from "@/lib/reminders-data";
 
 import { AccountsStrip } from "./_components/accounts-strip";
 import { BudgetsSection } from "./_components/budgets-section";
@@ -17,7 +17,7 @@ import { IousStrip } from "./_components/ious-strip";
 import { MonthlyChart } from "./_components/monthly-chart";
 import { ResetBudgetsButton } from "./_components/reset-budgets-button";
 import { Delta, StatTile } from "./_components/stat-tile";
-import { SubscriptionsStrip } from "./_components/subscriptions-strip";
+import { RemindersStrip } from "./_components/reminders-strip";
 import { foldCategories, monthLedgerHref } from "./_lib/ledger";
 import {
   getAccounts,
@@ -49,7 +49,7 @@ function keptLine(month: BudgetOverview): string {
 /**
  * The budget at a glance: one month's figures, where its money went, the
  * last six months side by side, and a line each for the envelopes, the
- * accounts, the subscriptions and the IOUs. Anything more specific lives a
+ * accounts, the reminders and the IOUs. Anything more specific lives a
  * tap away, on Expenses and Income, where it can be searched and narrowed.
  */
 export default async function BudgetPage({ searchParams }: PageProps<"/budget">) {
@@ -72,13 +72,13 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
     ensureDefaultAccount(user.id).then((mainAccount) => backfillDefaultAccount(user.id, mainAccount.id)),
   ]);
 
-  const [month, categories, budgets, accounts, debts, subscriptions] = await Promise.all([
+  const [month, categories, budgets, accounts, debts, reminders] = await Promise.all([
     getBudgetOverview(user, anchor, today),
     getBudgetCategories(user),
     getBudgets(user),
     getAccounts(user),
     getDebtTotals(user),
-    getSubscriptions(user),
+    getReminders(user),
   ]);
 
   const prev = addMonths(anchor, -1);
@@ -240,7 +240,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
 
         <div className="min-w-0 space-y-4 lg:col-span-2">
           <AccountsStrip accounts={accounts} />
-          <SubscriptionsStrip overview={subscriptions} />
+          <RemindersStrip overview={reminders} />
           <IousStrip {...debts} />
         </div>
       </div>

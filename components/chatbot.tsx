@@ -536,6 +536,278 @@ function ApprovalButtons({
   );
 }
 
+type ApprovalState =
+  | { state: "input-streaming" }
+  | { state: "input-available" }
+  | { state: "approval-requested" }
+  | { state: "approval-responded"; approval: { approved: boolean } }
+  | { state: "output-denied" }
+  | { state: "output-available" }
+  | { state: "output-error" };
+
+/**
+ * The shared shell of an approval card: a title, the reason the server
+ * attached, the details as ledger-style rows, and Approve/Deny.
+ */
+function ApprovalShell({
+  title,
+  reason,
+  rows,
+  approvalId,
+  onRespond,
+  danger,
+}: {
+  title: string;
+  reason?: string;
+  rows: [string, string][];
+  approvalId: string;
+  onRespond: (id: string, approved: boolean) => void;
+  danger?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "w-full max-w-[92%] rounded-2xl rounded-bl-md border bg-card px-3.5 py-3 shadow-sm",
+        danger ? "border-destructive/50" : "border-primary/40",
+      )}
+    >
+      <p className="text-sm font-medium">{title}</p>
+      {reason && <p className="text-muted-foreground mt-0.5 text-label">{reason}</p>}
+      <dl className="mt-2 space-y-1">
+        {rows.map(([term, value]) => (
+          <div key={term} className="flex items-baseline justify-between gap-3 text-sm">
+            <dt className="text-muted-foreground text-label">{term}</dt>
+            <dd className="text-right font-medium break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <ApprovalButtons id={approvalId} onRespond={onRespond} />
+    </div>
+  );
+}
+
+/** The line after Approve/Deny, before the tool's result lands. */
+function ApprovalProgress({
+  part,
+  working,
+  denied,
+}: {
+  part: ApprovalState;
+  working: string;
+  denied: string;
+}) {
+  if (part.state === "approval-responded") {
+    return (
+      <p className="text-muted-foreground text-label">
+        {part.approval.approved ? working : denied}
+      </p>
+    );
+  }
+  if (part.state === "output-denied") {
+    return <p className="text-muted-foreground text-label">{denied}</p>;
+  }
+  return <p className="text-muted-foreground animate-pulse text-label">Preparing this for your approval…</p>;
+}
+
+/** The teal check line after a write succeeded. */
+function SuccessLine({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="bg-muted/60 flex w-full max-w-[92%] items-start gap-2 rounded-2xl rounded-bl-md px-3.5 py-2.5 text-sm">
+      <Check className="text-primary mt-0.5 size-4 shrink-0" aria-hidden />
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function CreateBudgetApprovalCard({
+  part,
+  onRespond,
+}: {
+  part: Extract<MessagePart, { type: "tool-createBudget" }>;
+  onRespond: (id: string, approved: boolean) => void;
+}) {
+  if (part.state === "approval-requested") {
+    const input = part.input;
+    return (
+      <ApprovalShell
+        title="Create this budget?"
+        reason={part.approval.requestReason}
+        rows={[
+          ["Name", input.name],
+          ["Amount", moneyLabel(input.amount)],
+          ["From", input.startsOn],
+          ["To", input.endsOn],
+        ]}
+        approvalId={part.approval.id}
+        onRespond={onRespond}
+      />
+    );
+  }
+  if (part.state === "output-available") {
+    const o = part.output;
+    if (!o.ok) {
+      return <p role="alert" className="text-destructive text-label">Couldn&apos;t create the budget: {o.error}</p>;
+    }
+    return (
+      <SuccessLine>
+        Created budget <strong>{o.name}</strong> · {o.amount} · {o.startsOn} – {o.endsOn}.
+      </SuccessLine>
+    );
+  }
+  return (
+    <ApprovalProgress
+      part={part}
+      working="Approved — creating the budget…"
+      denied="Denied — the budget was not created."
+    />
+  );
+}
+
+function EditBudgetApprovalCard({
+  part,
+  onRespond,
+}: {
+  part: Extract<MessagePart, { type: "tool-editBudget" }>;
+  onRespond: (id: string, approved: boolean) => void;
+}) {
+  if (part.state === "approval-requested") {
+    const input = part.input;
+    const rows: [string, string][] = [["Budget", input.budget]];
+    if (input.name !== undefined) rows.push(["New name", input.name]);
+    if (input.amount !== undefined) rows.push(["New amount", moneyLabel(input.amount)]);
+    if (input.startsOn !== undefined) rows.push(["New start", input.startsOn]);
+    if (input.endsOn !== undefined) rows.push(["New end", input.endsOn]);
+    return (
+      <ApprovalShell
+        title="Change this budget?"
+        reason={part.approval.requestReason}
+        rows={rows}
+        approvalId={part.approval.id}
+        onRespond={onRespond}
+      />
+    );
+  }
+  if (part.state === "output-available") {
+    const o = part.output;
+    if (!o.ok) {
+      return <p role="alert" className="text-destructive text-label">Couldn&apos;t change the budget: {o.error}</p>;
+    }
+    return (
+      <SuccessLine>
+        Budget <strong>{o.name}</strong> is now {o.amount} · {o.startsOn} – {o.endsOn} ·{" "}
+        {o.spent} spent, {o.remaining} left.
+        {o.unassignedCount > 0 &&
+          ` ${o.unassignedCount} expense${o.unassignedCount === 1 ? "" : "s"} fell outside the new dates and were unassigned (kept).`}
+      </SuccessLine>
+    );
+  }
+  return (
+    <ApprovalProgress
+      part={part}
+      working="Approved — updating the budget…"
+      denied="Denied — the budget is unchanged."
+    />
+  );
+}
+
+function DeleteBudgetApprovalCard({
+  part,
+  onRespond,
+}: {
+  part: Extract<MessagePart, { type: "tool-deleteBudget" }>;
+  onRespond: (id: string, approved: boolean) => void;
+}) {
+  if (part.state === "approval-requested") {
+    return (
+      <ApprovalShell
+        danger
+        title="Delete this budget?"
+        reason={part.approval.requestReason}
+        rows={[["Budget", part.input.budget]]}
+        approvalId={part.approval.id}
+        onRespond={onRespond}
+      />
+    );
+  }
+  if (part.state === "output-available") {
+    const o = part.output;
+    if (!o.ok) {
+      return <p role="alert" className="text-destructive text-label">Couldn&apos;t delete the budget: {o.error}</p>;
+    }
+    return (
+      <SuccessLine>
+        Deleted budget <strong>{o.name}</strong>.
+        {o.unassignedCount > 0 &&
+          ` ${o.unassignedCount} expense${o.unassignedCount === 1 ? "" : "s"} kept, now unassigned.`}
+      </SuccessLine>
+    );
+  }
+  return (
+    <ApprovalProgress
+      part={part}
+      working="Approved — deleting the budget…"
+      denied="Denied — the budget still exists."
+    />
+  );
+}
+
+function EditExpenseApprovalCard({
+  part,
+  onRespond,
+}: {
+  part: Extract<MessagePart, { type: "tool-editExpense" }>;
+  onRespond: (id: string, approved: boolean) => void;
+}) {
+  if (part.state === "approval-requested") {
+    const input = part.input;
+    const rows: [string, string][] = [];
+    if (input.description) rows.push(["Expense", input.description]);
+    rows.push(["Entry", `${input.expenseId.slice(0, 12)}…`]);
+    if (input.amount !== undefined) rows.push(["New amount", moneyLabel(input.amount)]);
+    if (input.category) rows.push(["New category", input.category]);
+    if (input.account) rows.push(["New account", input.account]);
+    if (input.budget !== undefined)
+      rows.push([
+        "Budget",
+        ["none", "no", "null", "remove"].includes(input.budget.trim().toLowerCase())
+          ? "Remove from budget"
+          : input.budget,
+      ]);
+    if (input.date) rows.push(["New date", input.date]);
+    if (input.note !== undefined) rows.push(["Note", input.note || "(clear it)"]);
+    return (
+      <ApprovalShell
+        title="Change this expense?"
+        reason={part.approval.requestReason}
+        rows={rows}
+        approvalId={part.approval.id}
+        onRespond={onRespond}
+      />
+    );
+  }
+  if (part.state === "output-available") {
+    const o = part.output;
+    if (!o.ok) {
+      return <p role="alert" className="text-destructive text-label">Couldn&apos;t change the expense: {o.error}</p>;
+    }
+    return (
+      <SuccessLine>
+        Expense updated: {o.amount} · {o.categoryName}
+        {o.budgetName ? ` · ${o.budgetName}` : ""}
+        {o.budgetRemoved ? " · removed from its budget" : ""} · {o.date}
+        {o.note ? ` · “${o.note}”` : ""}.
+      </SuccessLine>
+    );
+  }
+  return (
+    <ApprovalProgress
+      part={part}
+      working="Approved — updating the expense…"
+      denied="Denied — the expense is unchanged."
+    />
+  );
+}
+
 function IouApprovalCard({
   part,
   onRespond,
@@ -878,6 +1150,10 @@ export function Chatbot() {
     void sendMessage({ text });
   };
 
+  /** Approve/deny a proposed write; the thread resubmits automatically. */
+  const respond = (id: string, approved: boolean) =>
+    void addToolApprovalResponse({ id, approved });
+
   const ask = (text: string) => {
     if (busy || pendingApproval || voiceActive) return;
     clearError();
@@ -948,6 +1224,20 @@ export function Chatbot() {
       return (
         <div key={key} className="flex w-full justify-start">
           {readCards[part.type]}
+        </div>
+      );
+    }
+
+    const budgetWriteCards: Record<string, React.ReactNode> = {
+      "tool-createBudget": <CreateBudgetApprovalCard part={part as Extract<MessagePart, { type: "tool-createBudget" }>} onRespond={respond} />,
+      "tool-editBudget": <EditBudgetApprovalCard part={part as Extract<MessagePart, { type: "tool-editBudget" }>} onRespond={respond} />,
+      "tool-deleteBudget": <DeleteBudgetApprovalCard part={part as Extract<MessagePart, { type: "tool-deleteBudget" }>} onRespond={respond} />,
+      "tool-editExpense": <EditExpenseApprovalCard part={part as Extract<MessagePart, { type: "tool-editExpense" }>} onRespond={respond} />,
+    };
+    if (part.type in budgetWriteCards) {
+      return (
+        <div key={key} className="flex w-full justify-start">
+          {budgetWriteCards[part.type]}
         </div>
       );
     }

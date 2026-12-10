@@ -827,12 +827,13 @@ export const settleDebtTransactionSchema = moneyTransactionSchema.extend({
 });
 
 /**
- * A subscription. `renewsOn` is any known renewal day; the next one is
+ * A reminder. Today the only type is a subscription, so the fields are the
+ * subscription's: `renewsOn` is any known renewal day; the next one is
  * derived from it by the cycle, so it may be in the past. The account email
  * is optional, but when it's there it should be one.
  */
-export const subscriptionSchema = z.object({
-  /** Present when editing an existing subscription. */
+export const reminderSchema = z.object({
+  /** Present when editing an existing reminder. */
   id: cuid.optional(),
   name: z
     .string()
@@ -860,7 +861,7 @@ export const subscriptionSchema = z.object({
   note: notes,
 });
 
-export const subscriptionIdSchema = z.object({ id: cuid });
+export const reminderIdSchema = z.object({ id: cuid });
 
 // ---------------------------------------------------------------- action result
 

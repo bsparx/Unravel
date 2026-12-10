@@ -1,17 +1,14 @@
 import { requireUser } from "@/lib/auth";
 import { formatDateWithWeekday, toISODate } from "@/lib/dates";
 import { formatMoneyCompact } from "@/lib/money";
-import {
-  getSubscriptions,
-  type SubscriptionsOverview,
-} from "@/lib/subscriptions-data";
+import { getReminders, type RemindersOverview } from "@/lib/reminders-data";
 
-import { SubscriptionList } from "./_components/subscription-list";
+import { ReminderList } from "./_components/reminder-list";
 
-export const metadata = { title: "Subscriptions" };
+export const metadata = { title: "Reminders" };
 
 /** One plain sentence: what it all costs a month, and what's next. */
-function headline(overview: SubscriptionsOverview): string {
+function headline(overview: RemindersOverview): string {
   if (overview.activeCount === 0) {
     return overview.rows.length === 0
       ? "Track what renews, what it costs, and which account it's on."
@@ -22,13 +19,13 @@ function headline(overview: SubscriptionsOverview): string {
   return `About ${formatMoneyCompact(overview.monthlyCents)} a month across ${count}. Next up: ${next.name}, ${formatDateWithWeekday(next.next)}.`;
 }
 
-export default async function SubscriptionsPage() {
+export default async function RemindersPage() {
   const user = await requireUser();
-  const overview = await getSubscriptions(user);
+  const overview = await getReminders(user);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-8 md:py-12">
-      <SubscriptionList
+      <ReminderList
         rows={overview.rows}
         todayISO={toISODate(overview.today)}
         headline={headline(overview)}
