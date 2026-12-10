@@ -1,10 +1,9 @@
 /**
  * Shorthand parsing for a single line of text.
  *
- * This deliberately does NOT run at capture time — the dump box takes plain
- * text and asks nothing. It runs at *triage* time, when you're promoting an
- * inbox item to a task and are already in a deciding frame of mind, and in the
- * structured quick-add on the task pages.
+ * This deliberately does NOT run when text is first typed — it runs in the
+ * structured quick-add on the task pages, when you're already in a deciding
+ * frame of mind and shorthand like `20m #Admin p1` saves typing.
  */
 
 export type ParsedQuickAdd = {

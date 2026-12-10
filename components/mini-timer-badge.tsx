@@ -53,7 +53,7 @@ export function MiniTimerBadge() {
   return (
     <div
       className={cn(
-        // On mobile this stacks above the capture button, which now shares the
+        // On mobile this stacks above the chatbot button, which now shares the
         // right-hand rail; on desktop it moves out of the way entirely.
         "fixed right-4 bottom-40 z-50 flex items-center gap-1 border py-1 pr-1 pl-3 shadow-sm md:top-4 md:right-6 md:bottom-auto",
         // An overrun changes the badge's *shape*, not only its tint. A

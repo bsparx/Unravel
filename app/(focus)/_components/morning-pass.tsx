@@ -18,7 +18,7 @@ import { createOneThing, selectOneThing } from "../actions";
 import { FrogPondLazy } from "./frog-pond-lazy";
 
 export type PassOption = {
-  kind: "task" | "capture";
+  kind: "task";
   id: string;
   label: string;
   detail?: string;
@@ -122,11 +122,7 @@ export function MorningPass({
             <li key={`${option.kind}-${option.id}`}>
               <form action={formAction}>
                 <input type="hidden" name="date" value={dateISO} />
-                <input
-                  type="hidden"
-                  name={option.kind === "task" ? "taskId" : "captureId"}
-                  value={option.id}
-                />
+                <input type="hidden" name="taskId" value={option.id} />
                 <button
                   type="submit"
                   disabled={pending}

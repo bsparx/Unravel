@@ -268,17 +268,6 @@ export const markShadowSchema = z.object({
   mark: z.enum(["NOTICED", "CHOSE"]).nullable(),
 });
 
-/** The dump box. Text plus the tag that names the moment — both required. */
-export const captureSchema = z.object({
-  body: z.string().trim().min(1, "Nothing to save.").max(2000),
-  tagId: cuid,
-});
-
-/** A custom behavior tag. Short enough to fit a chip. */
-export const behaviorTagSchema = z.object({
-  name: z.string().trim().min(1, "Name the tag.").max(24),
-});
-
 /**
  * Journal bodies have a max but deliberately no min: "nothing is worrying me
  * tonight" is a real answer, and the ritual must accept it without complaint.
@@ -332,13 +321,11 @@ export const selectOneThingSchema = z
   .object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     taskId: cuid.optional(),
-    captureId: cuid.optional(),
     title: z.string().trim().max(200).optional(),
   })
-  .refine(
-    (value) => Boolean(value.taskId || value.captureId || value.title),
-    { message: "Pick something or type it." },
-  );
+  .refine((value) => Boolean(value.taskId || value.title), {
+    message: "Pick something or type it.",
+  });
 
 /**
  * The one thing, set up in full.

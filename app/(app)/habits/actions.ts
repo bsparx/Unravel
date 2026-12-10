@@ -330,9 +330,8 @@ export async function archiveHabit(formData: FormData): Promise<void> {
  * longer exists has lost its trigger, and a dangling row would render as
  * "After " with nothing after it.
  *
- * `DayLog.selectedTaskId` and `Capture.promotedTaskId` stay `SetNull` on
- * purpose — those rows are a day's record and an inbox note, which are the
- * user's own writing and not the habit's data to take with it.
+ * `DayLog.selectedTaskId` stays `SetNull` on purpose — that row is a day's
+ * record, the user's own writing and not the habit's data to take with it.
  */
 export async function deleteHabit(formData: FormData): Promise<void> {
   const user = await requireUser();

@@ -1,4 +1,3 @@
-import { DumpBox } from "@/components/dump-box";
 import { MantraGate } from "@/components/mantra-gate";
 import { MiniTimerBadge } from "@/components/mini-timer-badge";
 import { TimezoneSync } from "@/components/timezone-sync";
@@ -54,7 +53,6 @@ export async function AuthedProviders({
     >
       {children}
       <MiniTimerBadge />
-      <DumpBox />
       <MantraGate prompt={mantraPrompt} />
       <TimezoneSync currentTimezone={user.timezone} />
     </TimerProvider>

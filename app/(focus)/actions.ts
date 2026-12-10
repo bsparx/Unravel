@@ -7,7 +7,6 @@ import { prisma } from "@/lib/db";
 import { parseLocalDate } from "@/lib/dates";
 import { MAX_FROGS } from "@/lib/frogs";
 import type { User } from "@/lib/generated/prisma/client";
-import { parseQuickAdd } from "@/lib/quick-parse";
 import { stepCreateRows } from "@/lib/step-sync";
 import {
   type ActionState,
@@ -20,7 +19,6 @@ import {
 function revalidateFocus() {
   revalidatePath("/");
   revalidatePath("/day");
-  revalidatePath("/behavior");
   revalidatePath("/close");
   revalidatePath("/skills");
 }
@@ -49,9 +47,9 @@ async function addTaskFrog(user: User, date: Date, taskId: string): Promise<void
 /**
  * Choose a frog for a day, from the morning pass's short list.
  *
- * Accepts three routes in: an existing task, a captured thought (which becomes
- * a task), or freshly typed text (which also becomes a task). It always ends
- * with a real `Task`, because that's what makes the card clickable straight
+ * Accepts two routes in: an existing task, or freshly typed text (which
+ * becomes a task). It always ends with a real `Task`, because that's what
+ * makes the card clickable straight
  * into a timer — a selection that were just a string would be a dead end.
  *
  * Used by both the morning pass on `/` and step one of `/close`, which is why
@@ -68,7 +66,7 @@ export async function selectOneThing(
     return { status: "error", message: "Pick something, or type it." };
   }
 
-  const { date: dateISO, taskId, captureId, title } = parsed.data;
+  const { date: dateISO, taskId, title } = parsed.data;
   const date = parseLocalDate(dateISO);
   if (!date) return { status: "error", message: "That date didn't parse." };
 
@@ -81,11 +79,6 @@ export async function selectOneThing(
     });
     if (!owned) return { status: "error", message: "That task is gone." };
     resolvedTaskId = owned.id;
-  } else if (captureId) {
-    resolvedTaskId = await promoteToTask(user.id, captureId);
-    if (!resolvedTaskId) {
-      return { status: "error", message: "That note is gone." };
-    }
   } else if (title) {
     const task = await prisma.task.create({
       data: {
@@ -174,40 +167,4 @@ export async function createOneThing(
   revalidatePath("/calendar");
 
   return { status: "success", message: "That's the frog." };
-}
-
-async function promoteToTask(
-  userId: string,
-  captureId: string,
-): Promise<string | null> {
-  const capture = await prisma.capture.findFirst({
-    where: { id: captureId, userId },
-  });
-  if (!capture) return null;
-
-  if (capture.promotedTaskId) return capture.promotedTaskId;
-
-  const { title, minutes, priority } = parseQuickAdd(capture.body);
-
-  // The task is created through the capture's own relation: one write that
-  // makes the task and marks the note promoted together, rather than two.
-  const promoted = await prisma.capture.update({
-    where: { id: capture.id },
-    data: {
-      status: "PROMOTED",
-      promotedTask: {
-        create: {
-          userId,
-          type: "TODO",
-          title: (title || capture.body).slice(0, 200),
-          priority,
-          estimatedSeconds: minutes ? minutes * 60 : null,
-          sortOrder: Date.now(),
-        },
-      },
-    },
-    select: { promotedTaskId: true },
-  });
-
-  return promoted.promotedTaskId;
 }

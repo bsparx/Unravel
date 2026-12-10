@@ -47,11 +47,6 @@ export const GLOSSARY = {
     what: "Pomodoro Flow: work/break rounds (like 25/5) where your work baseline keeps flowing past the mark until you choose to take a break or stop. Pomodoro: strict focus rounds that stop at each boundary. Timer: one plain countdown. Recovery: a deliberate break, logged as rest.",
     why: "Pomodoro Flow gives you a baseline to aim for without cutting off a real flow state — and every session is logged honestly against its task.",
   },
-  behavior: {
-    title: "Behavior log",
-    what: "A quick note of an urge the moment it hits, like scrolling or daydreaming, and what triggered it. Press c anywhere to capture one.",
-    why: "Over time the patterns show up here, and a pattern you can see is easier to plan around.",
-  },
   frog: {
     title: "Eating the frog",
     what: "The thing that matters most today, and usually the one you'd rather put off. A frog can be a to-do, a habit, or a practice from Mind, Heart, Body or Skills; a day holds as many as you drag onto its pond, eaten in that order. Choose them the night before when you close the day, or on the day itself.",

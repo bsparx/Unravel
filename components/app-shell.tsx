@@ -12,7 +12,6 @@ import {
   GraduationCap,
   HandHeart,
   HeartPulse,
-  Inbox,
   ListChecks,
   ListTodo,
   Moon,
@@ -81,7 +80,6 @@ const MOBILE_NAV = [
 
 /** There's room on the desktop rail, and losing these from it would be a loss. */
 const RAIL_EXTRA = [
-  { href: "/behavior", label: "Behavior", icon: Inbox },
   { href: "/tasks", label: "Tasks", icon: ListTodo },
   { href: "/habits", label: "Habits", icon: Repeat },
   { href: "/timer", label: "Timer", icon: Timer },

@@ -4,8 +4,10 @@ A productivity app for people with ADHD. One place to put everything in your
 head, one thing to do next, a timer that treats rest as the other half of the
 day, and a ritual that ends it properly.
 
-- **The dump box** — `c` or ⌘K from anywhere. One field, no parsing, no
-  decisions. Everything lands in `/inbox`, and you sort it out later.
+- **The budget chatbot** — the floating button at the bottom right, only on
+  `/budget` pages. A secretary for your money: budgets, weekly/monthly stats,
+  expenses and income, and IOUs — every write saved only after you approve it
+  in the panel. Answers stream in over OpenRouter.
 - **Today is one thing** — `/` shows a single next action, chosen in a quick
   morning pass. Not a list, not a plan. Everything else is one tap away.
 - **Todos** — one-off things, with a deadline, a time estimate in minutes, and
