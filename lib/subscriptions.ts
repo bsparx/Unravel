@@ -21,6 +21,12 @@ export const SUBSCRIPTION_CYCLES: SubscriptionCycle[] = [
 /** The longest reminder window the form accepts, in days. */
 export const MAX_REMIND_DAYS = 90;
 
+/** How far out a plain reminder warns by default. */
+export const DEFAULT_REMIND_IN = 1;
+
+/** How far out a subscription warns by default. */
+export const DEFAULT_REMIND_RENEW = 7;
+
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 }

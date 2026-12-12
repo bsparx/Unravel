@@ -29,6 +29,7 @@ type ParsedReminder =
       ok: true;
       title: string;
       date: Date;
+      remindDaysBefore: number;
       subscription: {
         amountCents: number;
         cycle: "WEEKLY" | "MONTHLY" | "YEARLY";
@@ -64,7 +65,13 @@ function parseReminder(formData: FormData, type: ReminderType): ParsedReminder {
     const date = parseLocalDate(parsed.data.date);
     if (!date) return dateError;
 
-    return { ok: true, title: parsed.data.title, date, subscription: null };
+    return {
+      ok: true,
+      title: parsed.data.title,
+      date,
+      remindDaysBefore: parsed.data.remindDaysBefore,
+      subscription: null,
+    };
   }
 
   const parsed = subscriptionSchema.safeParse(formValues(formData));
@@ -85,6 +92,7 @@ function parseReminder(formData: FormData, type: ReminderType): ParsedReminder {
     ok: true,
     title: parsed.data.title,
     date,
+    remindDaysBefore: parsed.data.remindDaysBefore,
     subscription: {
       amountCents,
       cycle: parsed.data.cycle,
@@ -111,6 +119,9 @@ export async function createReminder(
       type,
       title: parsed.title,
       date: parsed.date,
+      remindDaysBefore: parsed.subscription
+        ? undefined
+        : parsed.remindDaysBefore,
       subscription: parsed.subscription
         ? { create: parsed.subscription }
         : undefined,
@@ -147,6 +158,9 @@ export async function updateReminder(
     data: {
       title: parsed.title,
       date: parsed.date,
+      remindDaysBefore: parsed.subscription
+        ? undefined
+        : parsed.remindDaysBefore,
       subscription: parsed.subscription
         ? { update: parsed.subscription }
         : undefined,

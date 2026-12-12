@@ -1571,6 +1571,9 @@ model Reminder {
   /// For a subscription, a known renewal day: lib/subscriptions.ts derives
   /// every later one from it by the cycle, so it never goes stale.
   date DateTime @db.Date
+  /// /day starts warning this many days before the day (a subscription's next
+  /// renewal). 0 = only on the day.
+  remindDaysBefore Int @default(1)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

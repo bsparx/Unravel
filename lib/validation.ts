@@ -25,7 +25,11 @@ import {
   MAX_MANUAL_LOG_MINUTES,
   MAX_TARGET_SECONDS,
 } from "@/lib/timer-math";
-import { MAX_REMIND_DAYS } from "@/lib/subscriptions";
+import {
+  DEFAULT_REMIND_IN,
+  DEFAULT_REMIND_RENEW,
+  MAX_REMIND_DAYS,
+} from "@/lib/subscriptions";
 import { DISPUTATION_MAX } from "@/lib/disputation";
 import { FOCUS_BODY_PARTS } from "@/lib/exercise-routine";
 import { DUMP_KINDS, DUMP_MAX_CHARS, DUMP_MAX_TASKS, DUMP_TASK_CHARS } from "@/lib/brain-dump";
@@ -827,7 +831,19 @@ export const settleDebtTransactionSchema = moneyTransactionSchema.extend({
 });
 
 /**
- * A plain reminder: a task and the day it's for. Nothing else is asked.
+ * How far out a reminder warns, in days — 0 is only on the day itself.
+ * Absent means the default for that kind of reminder.
+ */
+const remindDaysBefore = (defaultValue: number) =>
+  z.coerce
+    .number("Enter a number of days.")
+    .int("Whole days only.")
+    .min(0, "Can't remind you after it renews.")
+    .max(MAX_REMIND_DAYS, `Up to ${MAX_REMIND_DAYS} days.`)
+    .default(defaultValue);
+
+/**
+ * A plain reminder: a task, the day it's for, and how far out to warn.
  */
 export const reminderSchema = z.object({
   /** Present when editing an existing reminder. */
@@ -838,6 +854,7 @@ export const reminderSchema = z.object({
     .min(1, "What's the task?")
     .max(80, "Keep it under 80 characters."),
   date: isoDate,
+  remindDaysBefore: remindDaysBefore(DEFAULT_REMIND_IN),
 });
 
 /**
@@ -863,11 +880,7 @@ export const subscriptionSchema = reminderSchema.extend({
       .pipe(z.email("That doesn't look like an email."))
       .optional(),
   ),
-  remindDaysBefore: z.coerce
-    .number("Enter a number of days.")
-    .int("Whole days only.")
-    .min(0, "Can't remind you after it renews.")
-    .max(MAX_REMIND_DAYS, `Up to ${MAX_REMIND_DAYS} days.`),
+  remindDaysBefore: remindDaysBefore(DEFAULT_REMIND_RENEW),
   note: notes,
 });
 

@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ReminderType } from "@/lib/generated/prisma/client";
 import {
+  DEFAULT_REMIND_IN,
+  DEFAULT_REMIND_RENEW,
   describeCycle,
   MAX_REMIND_DAYS,
   SUBSCRIPTION_CYCLES,
@@ -107,6 +109,15 @@ export function ReminderDialog({
 
   const isSubscription = type === "SUBSCRIPTION";
 
+  // Each type opens at its own default lead time; switching type resets it.
+  // Editing never switches type, so the stored value stands.
+  const pickType = (next: ReminderType) => {
+    setType(next);
+    setRemind(
+      String(next === "SUBSCRIPTION" ? DEFAULT_REMIND_RENEW : DEFAULT_REMIND_IN),
+    );
+  };
+
   useEffect(() => {
     if (state.status === "success") {
       toast.success(state.message ?? "Saved.");
@@ -163,7 +174,7 @@ export function ReminderDialog({
                   <button
                     key={option.value}
                     type="button"
-                    onClick={() => setType(option.value)}
+                    onClick={() => pickType(option.value)}
                     aria-pressed={type === option.value}
                     className={choiceClass(type === option.value)}
                   >
@@ -245,9 +256,7 @@ export function ReminderDialog({
             </>
           )}
 
-          <div
-            className={isSubscription ? "grid grid-cols-2 gap-3" : undefined}
-          >
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="reminder-date">
                 {isSubscription ? "Next renewal" : "Date"}
@@ -265,32 +274,30 @@ export function ReminderDialog({
                 </p>
               )}
             </div>
-            {isSubscription && (
-              <div className="space-y-1.5">
-                <Label htmlFor="reminder-remind">Remind me</Label>
-                <div className="relative">
-                  <Input
-                    id="reminder-remind"
-                    name="remindDaysBefore"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={MAX_REMIND_DAYS}
-                    value={remind}
-                    onChange={(event) => setRemind(event.target.value)}
-                    className="pr-24 font-mono tabular-nums"
-                  />
-                  <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-label">
-                    days before
-                  </span>
-                </div>
-                {error("remindDaysBefore") && (
-                  <p role="alert" className="text-destructive text-label">
-                    {error("remindDaysBefore")}
-                  </p>
-                )}
+            <div className="space-y-1.5">
+              <Label htmlFor="reminder-remind">Remind me</Label>
+              <div className="relative">
+                <Input
+                  id="reminder-remind"
+                  name="remindDaysBefore"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={MAX_REMIND_DAYS}
+                  value={remind}
+                  onChange={(event) => setRemind(event.target.value)}
+                  className="pr-24 font-mono tabular-nums"
+                />
+                <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-label">
+                  days before
+                </span>
               </div>
-            )}
+              {error("remindDaysBefore") && (
+                <p role="alert" className="text-destructive text-label">
+                  {error("remindDaysBefore")}
+                </p>
+              )}
+            </div>
           </div>
 
           {isSubscription && (

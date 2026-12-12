@@ -3743,14 +3743,24 @@ check("renewal reminders open N days out, today included", () => {
   assert.equal(monthlyCostCents(110_000, "MONTHLY"), 110_000);
 });
 
-check("reminders: a plain one is a task and a day, nothing else", () => {
+check("reminders: a plain one is a task, a day and how far out to warn", () => {
   const plain = { title: "Dentist appointment", date: "2026-12-18" };
   assert.equal(reminderSchema.safeParse(plain).success, true);
   assert.equal(reminderSchema.safeParse({ ...plain, title: " " }).success, false);
   assert.equal(reminderSchema.safeParse({ ...plain, date: "" }).success, false);
   assert.deepEqual(
     Object.keys(reminderSchema.parse({ ...plain, amount: "1100", cycle: "MONTHLY" })).sort(),
-    ["date", "title"],
+    ["date", "remindDaysBefore", "title"],
+  );
+  // The default lead time is 1 day; a given value is kept.
+  assert.equal(reminderSchema.parse(plain).remindDaysBefore, 1);
+  assert.equal(
+    reminderSchema.parse({ ...plain, remindDaysBefore: "3" }).remindDaysBefore,
+    3,
+  );
+  assert.equal(
+    reminderSchema.safeParse({ ...plain, remindDaysBefore: "200" }).success,
+    false,
   );
 });
 
@@ -3778,6 +3788,10 @@ check("subscription form: email optional, but real when given", () => {
     subscriptionSchema.safeParse({ ...base, remindDaysBefore: "200" }).success,
     false,
   );
+  // A subscription still opens 7 days out; only a plain reminder is 1.
+  const without: Record<string, string> = { ...base };
+  delete without.remindDaysBefore;
+  assert.equal(subscriptionSchema.parse(without).remindDaysBefore, 7);
 });
 
 // ---------------------------------------------------------------- mind

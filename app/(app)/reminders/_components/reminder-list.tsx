@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { formatDateWithWeekday, toISODate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { ReminderView } from "@/lib/reminders-data";
-import { describeCycle, renewalLabel } from "@/lib/subscriptions";
+import {
+  DEFAULT_REMIND_IN,
+  describeCycle,
+  renewalLabel,
+} from "@/lib/subscriptions";
 import { cn } from "@/lib/utils";
 
 import { ReminderDialog, type ReminderDraft } from "./reminder-dialog";
@@ -45,7 +49,7 @@ export function ReminderList({
       nextISO: todayISO,
       anchorISO: todayISO,
       accountEmail: "",
-      remindDaysBefore: 7,
+      remindDaysBefore: DEFAULT_REMIND_IN,
       note: "",
       cancelled: false,
     });
@@ -61,7 +65,7 @@ export function ReminderList({
       nextISO: toISODate(row.next),
       anchorISO: toISODate(row.date),
       accountEmail: sub?.accountEmail ?? "",
-      remindDaysBefore: sub?.remindDaysBefore ?? 7,
+      remindDaysBefore: row.remindDaysBefore,
       note: sub?.note ?? "",
       cancelled: sub?.cancelled ?? false,
     });

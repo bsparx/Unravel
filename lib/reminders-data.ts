@@ -31,7 +31,9 @@ export type ReminderView = {
   /** The first day on or after today it applies. A plain reminder's is its date. */
   next: Date;
   daysUntil: number;
-  /** Due now and not cancelled: today for a plain reminder, inside its window for a subscription. */
+  /** How far out /day starts warning. A plain reminder's own, else its subscription's. */
+  remindDaysBefore: number;
+  /** Due now and not cancelled: inside its warning window. */
   due: boolean;
   /** A plain reminder whose day has gone. */
   past: boolean;
@@ -60,6 +62,7 @@ export async function getReminders(user: User): Promise<RemindersOverview> {
     const next = sub ? nextRenewal(row.date, sub.cycle, today) : row.date;
     const days = daysUntil(next, today);
     const cancelled = sub !== null && sub.cancelledAt !== null;
+    const lead = sub ? sub.remindDaysBefore : row.remindDaysBefore;
     return {
       id: row.id,
       type: row.type,
@@ -67,9 +70,8 @@ export async function getReminders(user: User): Promise<RemindersOverview> {
       date: row.date,
       next,
       daysUntil: days,
-      due: sub
-        ? !cancelled && isRenewingSoon(next, today, sub.remindDaysBefore)
-        : days === 0,
+      remindDaysBefore: lead,
+      due: !cancelled && isRenewingSoon(next, today, lead),
       past: !sub && days < 0,
       subscription: sub
         ? {
