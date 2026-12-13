@@ -12,6 +12,7 @@ import {
 } from "@/lib/meditations";
 import { getReading, type ReadingView } from "@/lib/reading-data";
 import { getMantraView, type MantraView } from "@/lib/mantra-data";
+import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
 import { STRIP_DAYS, historySince, tend, type Tending } from "@/lib/tending";
 
 /** How far back the journal on each daily tab reaches. */
@@ -245,6 +246,7 @@ export async function getMind(user: User): Promise<MindView> {
         todayISO,
         sitDays.map((row) => localISO.format(row.startedAt)),
         (date) => dayLabel.format(date),
+        schedulePredicate(practiceSchedule(user, "meditate")),
       ),
     ),
     recent: sittings.slice(0, 30).map((row) => {
@@ -305,6 +307,7 @@ export async function getMind(user: User): Promise<MindView> {
         todayISO,
         dumpDays.map((row) => toISODate(row.date)),
         (date) => dayLabel.format(date),
+        schedulePredicate(practiceSchedule(user, "braindump")),
       ),
     ),
     todayISO,
@@ -344,9 +347,23 @@ export async function getMind(user: User): Promise<MindView> {
     enabled: mindEnabled(user),
     braindump,
     mantra,
-    wishTending: tend(historySince(todayISO, rehearsedDays, (date) => dayLabel.format(date))),
+    wishTending: tend(
+      historySince(
+        todayISO,
+        rehearsedDays,
+        (date) => dayLabel.format(date),
+        schedulePredicate(practiceSchedule(user, "wishes")),
+      ),
+    ),
     rehearsedToday: rehearsals.filter((row) => toISODate(row.date) === todayISO).map((row) => row.wishId),
-    disputationTending: tend(historySince(todayISO, disputedDays, (date) => dayLabel.format(date))),
+    disputationTending: tend(
+      historySince(
+        todayISO,
+        disputedDays,
+        (date) => dayLabel.format(date),
+        schedulePredicate(practiceSchedule(user, "disputations")),
+      ),
+    ),
     meditation,
     reading,
     active: cards.filter((card) => card.status === "ACTIVE"),

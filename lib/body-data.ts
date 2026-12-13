@@ -20,6 +20,7 @@ import {
   type FastWindow,
   type IslamicDay,
 } from "@/lib/fasting";
+import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
 import { getUserTimings } from "@/lib/prayers";
 import { historySince, scheduledByWeekdays, tend, type Tending } from "@/lib/tending";
 
@@ -203,12 +204,15 @@ export async function getFasting(user: User, now: Date = new Date()): Promise<Fa
     days.filter((day) => day.minutes > 0).map((day) => [day.dateISO, formatHM(day.minutes)]),
   );
 
+  const schedule = practiceSchedule(user, "fasting");
   const tending = tend(
     historySince(
       todayISO,
       fastDoneDays(allFasts, timeZone, now),
       (date) => dayLabel.format(date),
-      scheduledByWeekdays(daysOfWeek),
+      schedule.mode === "weekdays"
+        ? scheduledByWeekdays(daysOfWeek)
+        : schedulePredicate(schedule),
     ),
   );
 

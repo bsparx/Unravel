@@ -12,6 +12,7 @@ import {
   type PracticeKind,
   type PracticePage,
 } from "@/lib/practices";
+import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
 import {
   CUSTOM_PREFIX,
   readSet,
@@ -170,8 +171,9 @@ export async function getHeart(user: User): Promise<HeartView> {
         };
       });
     const written = pageDays.filter((row) => row.kind === journalKind).map((row) => toISODate(row.date));
+    const schedule = practiceSchedule(user, kind);
     return {
-      tending: tend(historySince(todayISO, written, label)),
+      tending: tend(historySince(todayISO, written, label, schedulePredicate(schedule))),
       template: templateOrDefault(kind, templateId).id,
       count: clampCount(count),
       today: rows.find((row) => row.dateISO === todayISO) ?? null,
@@ -206,7 +208,14 @@ export async function getHeart(user: User): Promise<HeartView> {
     gratitude: practice("gratitude", user.gratitudeTemplate, user.gratitudeCount),
     dua: practice("dua", user.duaTemplate, user.duaCount),
     recitation: {
-      tending: tend(historySince(todayISO, recitedDays.map((row) => toISODate(row.date)), label)),
+      tending: tend(
+        historySince(
+          todayISO,
+          recitedDays.map((row) => toISODate(row.date)),
+          label,
+          schedulePredicate(practiceSchedule(user, "recitation")),
+        ),
+      ),
       todayISO,
       set,
       items,

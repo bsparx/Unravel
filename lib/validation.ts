@@ -594,6 +594,47 @@ export const projectSchema = z.object({
 /** A minute of the local day, 0-1439: the eating window's ends. */
 const windowMinute = z.coerce.number().int().min(0).max(1439);
 
+/**
+ * One practice's schedule, as the settings picker sends it: JSON in a hidden
+ * field holding a `ScheduleChoice` (lib/practice-schedule.ts) — `weekdays`
+ * with its picked days, or `alternating` with a 0/1 start offset (first
+ * practice day today or tomorrow). The action turns the choice into a stored
+ * schedule anchored in the user's own today; the anchor never crosses the
+ * wire, so a client can't anchor a run in someone else's calendar.
+ *
+ * Absent means "leave it as it is" — a practice that's switched off isn't
+ * rendered with a picker, and its hidden field carries nothing.
+ */
+export const practiceScheduleField = z
+  .string()
+  .transform((raw, ctx) => {
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      ctx.addIssue({ code: "custom", message: "That schedule didn't come through." });
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z.discriminatedUnion("mode", [
+      z.object({
+        mode: z.literal("weekdays"),
+        daysOfWeek: z
+          .array(z.coerce.number().int().min(0).max(6))
+          .min(1, "Pick at least one day.")
+          .max(7)
+          .transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+        startOffset: z.coerce.number().int().min(0).max(1).optional().default(0),
+      }),
+      z.object({
+        mode: z.literal("alternating"),
+        daysOfWeek: z.array(z.coerce.number().int().min(0).max(6)).max(7).optional().default([]),
+        startOffset: z.coerce.number().int().min(0).max(1).default(0),
+      }),
+    ]),
+  )
+  .optional();
+
 const practiceCount = z.coerce.number().int().min(PRACTICE_MIN_COUNT).max(PRACTICE_MAX_COUNT);
 
 export const settingsSchema = z.object({
@@ -620,6 +661,17 @@ export const settingsSchema = z.object({
   mindBrainDumpEnabled: z.coerce.boolean().default(true),
   mindMantraEnabled: z.coerce.boolean().default(true),
   heartRecitationEnabled: z.coerce.boolean().default(true),
+  // Per-practice schedules (lib/practice-schedule.ts), as picker choices.
+  // Optional throughout: absent leaves that practice's schedule untouched.
+  mindBrainDumpSchedule: practiceScheduleField,
+  mindMeditationSchedule: practiceScheduleField,
+  mindReadingSchedule: practiceScheduleField,
+  mindWoopSchedule: practiceScheduleField,
+  mindDisputationSchedule: practiceScheduleField,
+  mindMantraSchedule: practiceScheduleField,
+  mindGratitudeSchedule: practiceScheduleField,
+  mindDuaSchedule: practiceScheduleField,
+  heartRecitationSchedule: practiceScheduleField,
   gratitudeTemplate: z
     .string()
     .refine((id) => findTemplate("gratitude", id) !== null, "Pick a gratitude template.")
@@ -669,6 +721,15 @@ export const settingsSchema = z.object({
         .min(1, "Pick at least one fasting day.")
         .max(7),
     ),
+  // Fasting's schedule mode + alternating start, beside fastDaysOfWeek.
+  // Written by the settings form (the /body plan popover only touches
+  // weekdays, and leaves the mode alone).
+  fastScheduleMode: z.enum(["weekdays", "alternating"]).default("weekdays"),
+  fastScheduleStartOffset: z.coerce.number().int().min(0).max(1).default(0),
+  // Exercises may alternate too. Its weekdays are the routine's training
+  // days, chosen in the /body builder — never here.
+  bodyExercisesScheduleMode: z.enum(["weekdays", "alternating"]).default("weekdays"),
+  bodyExercisesScheduleStartOffset: z.coerce.number().int().min(0).max(1).default(0),
 });
 
 // ---------------------------------------------------------------- budget
@@ -1329,6 +1390,8 @@ export const fastPlanSchema = z
     eatStart: windowMinute,
     eatEnd: windowMinute,
     daysOfWeek: fastDaysList.optional(),
+    /** Alternating mirror of the settings picker; absent leaves the mode as-is. */
+    schedule: practiceScheduleField,
   })
   .refine((value) => value.eatStart !== value.eatEnd, {
     message: "The window needs to open and close at different times.",

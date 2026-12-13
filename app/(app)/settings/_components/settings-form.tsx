@@ -3,9 +3,9 @@
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { FastDaysPicker } from "@/components/fasting/days-picker";
 import { FastKindPicker } from "@/components/fasting/kind-picker";
 import { FastWindowPicker } from "@/components/fasting/window-picker";
+import { PracticeSchedulePicker } from "@/components/practice-schedule-picker";
 import { Button } from "@/components/ui/button";
 import { ResearchLink } from "@/components/guides/guide-card";
 import { InfoTip } from "@/components/info-tip";
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { WEEKDAYS } from "@/lib/dates";
 import type { FastKindId, FastWindow } from "@/lib/fasting";
+import type { PracticeSchedule, ScheduleChoice } from "@/lib/practice-schedule";
 import {
   STATS_WINDOW_OPTIONS,
   type StatsWindowDays,
@@ -72,6 +73,21 @@ export type SettingsValues = {
   fastEatStart: number;
   fastEatEnd: number;
   fastDaysOfWeek: number[];
+  /** The user's local today, for the schedule pickers' alternating previews. */
+  todayISO: string;
+  /** Each practice's stored schedule and the picker choice it opens on. */
+  braindumpSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  meditationSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  readingSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  wishesSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  disputationsSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  mantraSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  gratitudeSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  duaSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  recitationSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  fastingSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  exercisesScheduleMode: "weekdays" | "alternating";
+  exercisesScheduleStartOffset: 0 | 1;
 };
 
 export function SettingsForm({
@@ -117,7 +133,49 @@ export function SettingsForm({
     eatStart: values.fastEatStart,
     eatEnd: values.fastEatEnd,
   });
-  const [fastDays, setFastDays] = useState<number[]>(values.fastDaysOfWeek);
+  const [fastDays] = useState<number[]>(values.fastDaysOfWeek);
+
+  // Schedule pickers keep their choice in state and mirror it into a hidden
+  // field the action reads; untouched, the field carries the opening choice,
+  // so a save re-anchors an alternating run onto today/tomorrow at the same
+  // parity it already had.
+  const [scheduleChoices, setScheduleChoices] = useState<
+    Record<string, ScheduleChoice | undefined>
+  >({});
+  const scheduleField = (name: string, schedule: PracticeSchedule, initial: ScheduleChoice) => (
+    <>
+      <PracticeSchedulePicker
+        value={schedule}
+        todayISO={values.todayISO}
+        label={name}
+        onChange={(choice) =>
+          setScheduleChoices((prev) => ({ ...prev, [name]: choice }))
+        }
+      />
+      <input
+        type="hidden"
+        name={name}
+        value={JSON.stringify(scheduleChoices[name] ?? initial)}
+      />
+    </>
+  );
+
+  // Exercises: weekdays are the routine's training days (chosen on /body),
+  // so here there's only the mode and an alternating start to pick.
+  const [exercisesScheduleMode, setExercisesScheduleMode] = useState<
+    "weekdays" | "alternating"
+  >(values.exercisesScheduleMode);
+  const [exercisesStartOffset, setExercisesStartOffset] = useState<0 | 1>(
+    values.exercisesScheduleStartOffset,
+  );
+
+  const [mindBrainDumpOn] = useState(values.mindBrainDumpEnabled);
+  const [mindMeditationOn] = useState(values.mindMeditationEnabled);
+  const [mindReadingOn] = useState(values.mindReadingEnabled);
+  const [mindWoopOn] = useState(values.mindWoopEnabled);
+  const [mindDisputationOn] = useState(values.mindDisputationEnabled);
+  const [mindMantraOn] = useState(values.mindMantraEnabled);
+  const [recitationOn] = useState(values.heartRecitationEnabled);
 
   const error = (field: string) =>
     state.status === "error" ? state.fieldErrors?.[field] : undefined;
@@ -281,46 +339,112 @@ export function SettingsForm({
           </div>
 
           <div className="space-y-5">
-            <CheckboxField
-              id="mindBrainDumpEnabled"
-              label="Brain dump"
-              hint="A few minutes writing out whatever is in your head, unfiltered. Circle what's actionable and it goes on your task list; the rest folds away. Done on paper counts too."
-              defaultChecked={values.mindBrainDumpEnabled}
-              extra={<ResearchLink guide="braindump" />}
-            />
-            <CheckboxField
-              id="mindMeditationEnabled"
-              label="Meditation"
-              hint="Breathing (box, 4-7-8 and more), dhikr, body scan and stillness, from easy to hard, on a full-screen timer. Each day you sit keeps a moonlit garden."
-              defaultChecked={values.mindMeditationEnabled}
-              extra={<ResearchLink guide="meditate" />}
-            />
-            <CheckboxField
-              id="mindReadingEnabled"
-              label="Reading"
-              hint="The books you're reading on a shelf. Log where you started and stopped, and what stayed with you; each book gathers its own notes."
-              defaultChecked={values.mindReadingEnabled}
-            />
-            <CheckboxField
-              id="mindWoopEnabled"
-              label="Wishes (WOOP)"
-              hint="Wish, Outcome, Obstacle, Plan. For something you want and the thing in you that gets in the way."
-              defaultChecked={values.mindWoopEnabled}
-              extra={<ResearchLink guide="wishes" />}
+            <div className="space-y-3">
+              <CheckboxField
+                id="mindBrainDumpEnabled"
+                label="Brain dump"
+                hint="A few minutes writing out whatever is in your head, unfiltered. Circle what's actionable and it goes on your task list; the rest folds away. Done on paper counts too."
+                defaultChecked={values.mindBrainDumpEnabled}
+                extra={<ResearchLink guide="braindump" />}
               />
-            <CheckboxField
-              id="mindDisputationEnabled"
-              label="Disputations (ABCDE)"
-              hint="For a gloomy thought after a setback: write it down and argue back."
-              defaultChecked={values.mindDisputationEnabled}
-              extra={<ResearchLink guide="disputations" />}
-            />
-            <CheckboxField
-              id="mindMantraEnabled"
-              label="Mantra"
-              hint="Up to five grounding sentences you choose beforehand and type out slowly. Opens quietly once when you open the app and haven't done them yet."
-              defaultChecked={values.mindMantraEnabled}
-            />
+              <ScheduleBlock
+                label="Brain dump schedule"
+                on={mindBrainDumpOn}
+                field={scheduleField(
+                  "mindBrainDumpSchedule",
+                  values.braindumpSchedule.schedule,
+                  values.braindumpSchedule.choice,
+                )}
+              />
+            </div>
+            <div className="space-y-3">
+              <CheckboxField
+                id="mindMeditationEnabled"
+                label="Meditation"
+                hint="Breathing (box, 4-7-8 and more), dhikr, body scan and stillness, from easy to hard, on a full-screen timer. Each day you sit keeps a moonlit garden."
+                defaultChecked={values.mindMeditationEnabled}
+                extra={<ResearchLink guide="meditate" />}
+              />
+              <ScheduleBlock
+                label="Meditation schedule"
+                on={mindMeditationOn}
+                field={scheduleField(
+                  "mindMeditationSchedule",
+                  values.meditationSchedule.schedule,
+                  values.meditationSchedule.choice,
+                )}
+              />
+            </div>
+            <div className="space-y-3">
+              <CheckboxField
+                id="mindReadingEnabled"
+                label="Reading"
+                hint="The books you're reading on a shelf. Log where you started and stopped, and what stayed with you; each book gathers its own notes."
+                defaultChecked={values.mindReadingEnabled}
+              />
+              <ScheduleBlock
+                label="Reading schedule"
+                on={mindReadingOn}
+                field={scheduleField(
+                  "mindReadingSchedule",
+                  values.readingSchedule.schedule,
+                  values.readingSchedule.choice,
+                )}
+              />
+            </div>
+            <div className="space-y-3">
+              <CheckboxField
+                id="mindWoopEnabled"
+                label="Wishes (WOOP)"
+                hint="Wish, Outcome, Obstacle, Plan. For something you want and the thing in you that gets in the way."
+                defaultChecked={values.mindWoopEnabled}
+                extra={<ResearchLink guide="wishes" />}
+              />
+              <ScheduleBlock
+                label="Wishes schedule"
+                on={mindWoopOn}
+                field={scheduleField(
+                  "mindWoopSchedule",
+                  values.wishesSchedule.schedule,
+                  values.wishesSchedule.choice,
+                )}
+              />
+            </div>
+            <div className="space-y-3">
+              <CheckboxField
+                id="mindDisputationEnabled"
+                label="Disputations (ABCDE)"
+                hint="For a gloomy thought after a setback: write it down and argue back."
+                defaultChecked={values.mindDisputationEnabled}
+                extra={<ResearchLink guide="disputations" />}
+              />
+              <ScheduleBlock
+                label="Disputations schedule"
+                on={mindDisputationOn}
+                field={scheduleField(
+                  "mindDisputationSchedule",
+                  values.disputationsSchedule.schedule,
+                  values.disputationsSchedule.choice,
+                )}
+              />
+            </div>
+            <div className="space-y-3">
+              <CheckboxField
+                id="mindMantraEnabled"
+                label="Mantra"
+                hint="Up to five grounding sentences you choose beforehand and type out slowly. Opens quietly once when you open the app and haven't done them yet."
+                defaultChecked={values.mindMantraEnabled}
+              />
+              <ScheduleBlock
+                label="Mantra schedule"
+                on={mindMantraOn}
+                field={scheduleField(
+                  "mindMantraSchedule",
+                  values.mantraSchedule.schedule,
+                  values.mantraSchedule.choice,
+                )}
+              />
+            </div>
           </div>
         </section>
 
@@ -377,12 +501,23 @@ export function SettingsForm({
                 extra={<ResearchLink guide="gratitude" />}
               />
               {gratitudeOn && (
-                <div className="space-y-2 sm:pl-7">
-                  <p className="text-label flex items-center gap-1 font-medium">
-                    Gratitude template <InfoTip term="template" />
-                  </p>
-                  <PracticeTemplatePicker kind="gratitude" value={gratitude} onChange={setGratitude} />
-                </div>
+                <>
+                  <div className="space-y-2 sm:pl-7">
+                    <p className="text-label flex items-center gap-1 font-medium">
+                      Gratitude template <InfoTip term="template" />
+                    </p>
+                    <PracticeTemplatePicker kind="gratitude" value={gratitude} onChange={setGratitude} />
+                  </div>
+                  <ScheduleBlock
+                    label="Gratitude schedule"
+                    on={gratitudeOn}
+                    field={scheduleField(
+                      "mindGratitudeSchedule",
+                      values.gratitudeSchedule.schedule,
+                      values.gratitudeSchedule.choice,
+                    )}
+                  />
+                </>
               )}
               <input type="hidden" name="gratitudeTemplate" value={gratitude.template} />
               <input type="hidden" name="gratitudeCount" value={gratitude.count} />
@@ -398,23 +533,45 @@ export function SettingsForm({
                 extra={<ResearchLink guide="dua" />}
               />
               {duaOn && (
-                <div className="space-y-2 sm:pl-7">
-                  <p className="text-label flex items-center gap-1 font-medium">
-                    Du&apos;a template <InfoTip term="template" />
-                  </p>
-                  <PracticeTemplatePicker kind="dua" value={dua} onChange={setDua} />
-                </div>
+                <>
+                  <div className="space-y-2 sm:pl-7">
+                    <p className="text-label flex items-center gap-1 font-medium">
+                      Du&apos;a template <InfoTip term="template" />
+                    </p>
+                    <PracticeTemplatePicker kind="dua" value={dua} onChange={setDua} />
+                  </div>
+                  <ScheduleBlock
+                    label="Du'a schedule"
+                    on={duaOn}
+                    field={scheduleField(
+                      "mindDuaSchedule",
+                      values.duaSchedule.schedule,
+                      values.duaSchedule.choice,
+                    )}
+                  />
+                </>
               )}
               <input type="hidden" name="duaTemplate" value={dua.template} />
               <input type="hidden" name="duaCount" value={dua.count} />
             </div>
 
-            <CheckboxField
-              id="heartRecitationEnabled"
-              label="Daily recitation"
-              hint="A set you choose of Quran, remembrance and Prophetic du'as (the three Quls, Ayat al-Kursi, the end of al-Baqarah, Sahih supplications and more) in Arabic with transliteration and translation, said with a counter. Each day you finish it keeps an oasis."
-              defaultChecked={values.heartRecitationEnabled}
-            />
+            <div className="space-y-3">
+              <CheckboxField
+                id="heartRecitationEnabled"
+                label="Daily recitation"
+                hint="A set you choose of Quran, remembrance and Prophetic du'as (the three Quls, Ayat al-Kursi, the end of al-Baqarah, Sahih supplications and more) in Arabic with transliteration and translation, said with a counter. Each day you finish it keeps an oasis."
+                defaultChecked={values.heartRecitationEnabled}
+              />
+              <ScheduleBlock
+                label="Daily recitation schedule"
+                on={recitationOn}
+                field={scheduleField(
+                  "heartRecitationSchedule",
+                  values.recitationSchedule.schedule,
+                  values.recitationSchedule.choice,
+                )}
+              />
+            </div>
           </div>
         </section>
 
@@ -440,15 +597,63 @@ export function SettingsForm({
                 onCheckedChange={setExercisesOn}
               />
               {exercisesOn ? (
-                <div className="sm:pl-7">
-                  <CheckboxField
-                    id="bodyExercisesSceneEnabled"
-                    label="Show scene (The waterfall grove)"
-                    hint="A 14-stage scene that grows by one on each training day you check off at least one exercise, and holds steady on rest days."
-                    checked={exercisesSceneOn}
-                    onCheckedChange={setExercisesSceneOn}
-                  />
-                </div>
+                <>
+                  <div className="sm:pl-7">
+                    <CheckboxField
+                      id="bodyExercisesSceneEnabled"
+                      label="Show scene (The waterfall grove)"
+                      hint="A 14-stage scene that grows by one on each training day you check off at least one exercise, and holds steady on rest days."
+                      checked={exercisesSceneOn}
+                      onCheckedChange={setExercisesSceneOn}
+                    />
+                  </div>
+                  <div className="space-y-2 sm:pl-7">
+                    <p className="text-label font-medium">Exercise schedule</p>
+                    <div
+                      className="flex flex-wrap items-center gap-1.5"
+                      role="group"
+                      aria-label="Exercise schedule pattern"
+                    >
+                      <ModeToggleButton
+                        active={exercisesScheduleMode === "weekdays"}
+                        onClick={() => setExercisesScheduleMode("weekdays")}
+                      >
+                        Routine days
+                      </ModeToggleButton>
+                      <ModeToggleButton
+                        active={exercisesScheduleMode === "alternating"}
+                        onClick={() => setExercisesScheduleMode("alternating")}
+                      >
+                        Every other day
+                      </ModeToggleButton>
+                    </div>
+                    {exercisesScheduleMode === "alternating" ? (
+                      <div
+                        className="flex flex-wrap items-center gap-1.5"
+                        role="group"
+                        aria-label="Exercise schedule start"
+                      >
+                        <ModeToggleButton
+                          active={exercisesStartOffset === 0}
+                          onClick={() => setExercisesStartOffset(0)}
+                        >
+                          Starts today
+                        </ModeToggleButton>
+                        <ModeToggleButton
+                          active={exercisesStartOffset === 1}
+                          onClick={() => setExercisesStartOffset(1)}
+                        >
+                          Starts tomorrow
+                        </ModeToggleButton>
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-micro">
+                        Your training days come from your routine on Body.
+                        Alternating trains one day, rests the next.
+                      </p>
+                    )}
+                  </div>
+                </>
               ) : (
                 <input
                   type="hidden"
@@ -456,6 +661,12 @@ export function SettingsForm({
                   value={String(exercisesSceneOn)}
                 />
               )}
+              <input type="hidden" name="bodyExercisesScheduleMode" value={exercisesScheduleMode} />
+              <input
+                type="hidden"
+                name="bodyExercisesScheduleStartOffset"
+                value={exercisesStartOffset}
+              />
             </div>
 
             <div className="space-y-3">
@@ -490,8 +701,12 @@ export function SettingsForm({
                     </p>
                   )}
                   <div className="space-y-2">
-                    <p className="text-label font-medium">Fasting days</p>
-                    <FastDaysPicker value={fastDays} onChange={setFastDays} />
+                    <p className="text-label font-medium">Fast schedule</p>
+                    {scheduleField(
+                      "fastSchedule",
+                      values.fastingSchedule.schedule,
+                      values.fastingSchedule.choice,
+                    )}
                     {error("fastDaysOfWeek") && (
                       <p role="alert" className="text-destructive text-label">
                         {error("fastDaysOfWeek")}
@@ -515,6 +730,15 @@ export function SettingsForm({
               <input type="hidden" name="fastEatStart" value={fastWindow.eatStart} />
               <input type="hidden" name="fastEatEnd" value={fastWindow.eatEnd} />
               <input type="hidden" name="fastDaysOfWeek" value={fastDays.join(",")} />
+              {/* When fasting is switched off, neither picker renders; carry
+                  the opening choice so a save never resets the schedule. */}
+              {!fastingOn && (
+                <input
+                  type="hidden"
+                  name="fastSchedule"
+                  value={JSON.stringify(scheduleChoices["fastSchedule"] ?? values.fastingSchedule.choice)}
+                />
+              )}
             </div>
           </div>
         </section>
@@ -613,6 +837,53 @@ export function SettingsForm({
         <ResetProgressButton />
       </section>
     </>
+  );
+}
+
+/** A practice's schedule block: the label the choice describes (“Every other
+ *  day”, “Mon, Wed, Fri”) and the picker under it, indented under the
+ *  practice's switch. Renders nothing while the practice is off — its
+ *  schedule simply isn't this save's business. */
+function ScheduleBlock({
+  label,
+  on,
+  field,
+}: {
+  label: string;
+  on: boolean;
+  field: React.ReactNode;
+}) {
+  if (!on) return null;
+  return (
+    <div className="space-y-2 sm:pl-7">
+      <p className="text-label font-medium">{label}</p>
+      {field}
+    </div>
+  );
+}
+
+function ModeToggleButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={
+        active
+          ? "focus-visible:ring-ring rounded-full border border-primary bg-accent px-3 py-1 text-micro font-medium text-accent-foreground transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          : "focus-visible:ring-ring text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded-full border border-border px-3 py-1 text-micro font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      }
+    >
+      {children}
+    </button>
   );
 }
 

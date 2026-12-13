@@ -1,7 +1,8 @@
 import { requireUser } from "@/lib/auth";
-import { supportedTimeZones } from "@/lib/dates";
+import { supportedTimeZones, toISODate, todayLocal } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { normalizeFastDays, normalizeWindow } from "@/lib/fasting";
+import { practiceSchedule, scheduleToChoice } from "@/lib/practice-schedule";
 import { clampCount, templateOrDefault } from "@/lib/practices";
 import { normalizeStatsWindowDays } from "@/lib/stats-summary";
 
@@ -43,6 +44,13 @@ export default async function SettingsPage() {
   });
 
   const window = normalizeWindow(user.fastEatStart, user.fastEatEnd);
+  // Each practice's schedule as the picker's opening choice, anchored on the
+  // user's own today so an alternating run shows the parity it really has.
+  const todayISO = toISODate(todayLocal(user.timezone));
+  const scheduleChoice = (practice: Parameters<typeof practiceSchedule>[1]) => {
+    const schedule = practiceSchedule(user, practice);
+    return { schedule, choice: scheduleToChoice(schedule, todayISO) };
+  };
   const zones = supportedTimeZones();
   // Make sure the user's current zone is selectable even on a runtime whose
   // Intl data doesn't list it.
@@ -100,6 +108,19 @@ export default async function SettingsPage() {
           fastEatStart: window.eatStart,
           fastEatEnd: window.eatEnd,
           fastDaysOfWeek: normalizeFastDays(user.fastDaysOfWeek),
+          todayISO,
+          braindumpSchedule: scheduleChoice("braindump"),
+          meditationSchedule: scheduleChoice("meditate"),
+          readingSchedule: scheduleChoice("reading"),
+          wishesSchedule: scheduleChoice("wishes"),
+          disputationsSchedule: scheduleChoice("disputations"),
+          mantraSchedule: scheduleChoice("mantra"),
+          gratitudeSchedule: scheduleChoice("gratitude"),
+          duaSchedule: scheduleChoice("dua"),
+          recitationSchedule: scheduleChoice("recitation"),
+          fastingSchedule: scheduleChoice("fasting"),
+          exercisesScheduleMode: user.bodyExercisesScheduleMode as "weekdays" | "alternating",
+          exercisesScheduleStartOffset: (user.bodyExercisesScheduleStartOffset as 0 | 1) ?? 0,
         }}
       />
 

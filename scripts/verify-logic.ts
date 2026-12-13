@@ -109,6 +109,21 @@ import { SummitScene } from "@/components/scenes/summit-scene";
 import { TownScene } from "@/components/scenes/town-scene";
 import { VillageScene } from "@/components/scenes/village-scene";
 import {
+  EVERY_DAY_SCHEDULE,
+  WEEKDAYS_MON_FIRST,
+  choiceToSchedule,
+  describeSchedule,
+  isScheduledOn,
+  isScheduledOnISO,
+  nextScheduledDays,
+  normalizeSchedule,
+  practiceSchedule,
+  schedulePredicate,
+  scheduleToChoice,
+  weekdaysSchedule,
+  type PracticeSchedule,
+} from "@/lib/practice-schedule";
+import {
   STRIP_DAYS,
   TEND_DAYS,
   historySince,
@@ -5479,6 +5494,214 @@ check("fasting schedule, done-day bucketing, and body scene settings validate cl
   assert.equal(s.bodyFastingSceneEnabled, true);
   assert.equal(s.endingSummaryEnabled, false, "endingSummaryEnabled defaults to false");
   assert.deepEqual(s.fastDaysOfWeek, [1, 4]);
+});
+
+console.log("\npractice schedules — weekdays, alternating breaks, and stats");
+
+check("a stored schedule reads back cleaned, and anything mangled means every day", () => {
+  assert.deepEqual(normalizeSchedule(null), EVERY_DAY_SCHEDULE);
+  assert.deepEqual(normalizeSchedule("nonsense"), EVERY_DAY_SCHEDULE);
+  assert.deepEqual(normalizeSchedule({ mode: "weekdays", daysOfWeek: [5, 1, 1, 9, 3] }), {
+    mode: "weekdays",
+    daysOfWeek: [1, 3, 5],
+  });
+  assert.deepEqual(normalizeSchedule({ mode: "weekdays", daysOfWeek: [] }), EVERY_DAY_SCHEDULE);
+  assert.deepEqual(normalizeSchedule({ mode: "alternating", anchor: "2026-11-16" }), {
+    mode: "alternating",
+    anchor: "2026-11-16",
+  });
+  assert.deepEqual(normalizeSchedule({ mode: "alternating", anchor: "not-a-date" }), EVERY_DAY_SCHEDULE);
+  assert.deepEqual(normalizeSchedule({ mode: "whenever", daysOfWeek: [1] }), EVERY_DAY_SCHEDULE);
+  // A bare days list (no mode) still reads, for rows written before modes.
+  assert.deepEqual(normalizeSchedule({ daysOfWeek: [2, 4] }), {
+    mode: "weekdays",
+    daysOfWeek: [2, 4],
+  });
+  // The routine-days helper: no routine yet schedules nothing at all.
+  assert.deepEqual(weekdaysSchedule([]), { mode: "weekdays", daysOfWeek: [] });
+  assert.deepEqual(weekdaysSchedule([6, 0, 6]), { mode: "weekdays", daysOfWeek: [0, 6] });
+});
+
+check("weekday schedules practice on picked days and break on the rest", () => {
+  const mwf: PracticeSchedule = { mode: "weekdays", daysOfWeek: [1, 3, 5] };
+  // 2026-11-16 is a Monday; 17 Tue, 18 Wed, 19 Thu, 20 Fri, 21 Sat, 22 Sun.
+  assert.equal(isScheduledOn(mwf, parseLocalDate("2026-11-16")!), true);
+  assert.equal(isScheduledOn(mwf, parseLocalDate("2026-11-17")!), false);
+  assert.equal(isScheduledOn(mwf, parseLocalDate("2026-11-18")!), true);
+  assert.equal(isScheduledOn(mwf, parseLocalDate("2026-11-19")!), false);
+  assert.equal(isScheduledOn(mwf, parseLocalDate("2026-11-20")!), true);
+  assert.equal(isScheduledOn(mwf, parseLocalDate("2026-11-22")!), false);
+  assert.equal(isScheduledOnISO(mwf, "2026-11-16"), true);
+  assert.equal(isScheduledOnISO(mwf, "junk"), true, "a bad day never unschedules");
+  assert.equal(describeSchedule(mwf), "Mon, Wed, Fri");
+  assert.equal(describeSchedule(EVERY_DAY_SCHEDULE), "Every day");
+  assert.equal(describeSchedule({ mode: "weekdays", daysOfWeek: [1, 2, 3, 4, 5] }), "Weekdays");
+  assert.equal(describeSchedule({ mode: "weekdays", daysOfWeek: [0, 6] }), "Weekends");
+  assert.equal(describeSchedule({ mode: "alternating", anchor: "2026-11-16" }), "Every other day");
+  // The picker runs Monday first, Sunday last, values untouched.
+  assert.deepEqual(WEEKDAYS_MON_FIRST.map((d) => d.value), [1, 2, 3, 4, 5, 6, 0]);
+});
+
+check("alternating parity runs both ways from the anchor — start today or tomorrow", () => {
+  // Anchor Monday 16 Nov: on Mon/Wed/Fri…, off Tue/Thu/Sat…, and backwards
+  // every other day too (Sun 15 is the break before it, Sat 14 on).
+  const alt: PracticeSchedule = { mode: "alternating", anchor: "2026-11-16" };
+  assert.equal(isScheduledOn(alt, parseLocalDate("2026-11-16")!), true, "the anchor day itself");
+  assert.equal(isScheduledOn(alt, parseLocalDate("2026-11-17")!), false, "the break after it");
+  assert.equal(isScheduledOn(alt, parseLocalDate("2026-11-18")!), true);
+  assert.equal(isScheduledOn(alt, parseLocalDate("2026-11-21")!), false);
+  assert.equal(isScheduledOn(alt, parseLocalDate("2026-11-22")!), true);
+  assert.equal(isScheduledOn(alt, parseLocalDate("2026-11-15")!), false, "parity runs backwards");
+  assert.equal(isScheduledOn(alt, parseLocalDate("2026-11-14")!), true);
+
+  // "Starts tomorrow" from Sunday 22 Nov: today is the break, Monday is on.
+  const fromToday = choiceToSchedule(
+    { mode: "alternating", daysOfWeek: [], startOffset: 1 },
+    "2026-11-22",
+  );
+  assert.deepEqual(fromToday, { mode: "alternating", anchor: "2026-11-23" });
+  assert.equal(isScheduledOn(fromToday, parseLocalDate("2026-11-22")!), false);
+  assert.equal(isScheduledOn(fromToday, parseLocalDate("2026-11-23")!), true);
+
+  // The choice a stored run opens on preserves its parity today.
+  assert.equal(scheduleToChoice(alt, "2026-11-22").startOffset, 0, "today is on the run");
+  assert.equal(scheduleToChoice(alt, "2026-11-21").startOffset, 1, "today is its break");
+  assert.deepEqual(scheduleToChoice({ mode: "weekdays", daysOfWeek: [1, 3, 5] }, "2026-11-22"), {
+    mode: "weekdays",
+    daysOfWeek: [1, 3, 5],
+    startOffset: 0,
+  });
+
+  // The preview lists the next practice days, break first when tomorrow-start.
+  assert.deepEqual(nextScheduledDays(alt, "2026-11-22", 4), [
+    "2026-11-22",
+    "2026-11-24",
+    "2026-11-26",
+    "2026-11-28",
+  ]);
+  assert.deepEqual(nextScheduledDays(fromToday, "2026-11-22", 2), ["2026-11-23", "2026-11-25"]);
+});
+
+check("break days hold a scene steady in tend(), and practicing anyway still counts", () => {
+  const label = (d: Date) => d.toISOString().slice(5, 10);
+  const alt: PracticeSchedule = { mode: "alternating", anchor: "2026-11-16" };
+  // On the run Mon 16, Wed 18, Fri 20, Sun 22 (today); breaks in between.
+  const history = historySince(
+    "2026-11-22",
+    ["2026-11-16", "2026-11-18", "2026-11-20"],
+    label,
+    schedulePredicate(alt),
+  );
+  const t = tend(history);
+  assert.equal(t.level, 3, "three kept days; the breaks between cost nothing");
+  assert.equal(t.todayScheduled, true, "today is a scheduled (on) day");
+  assert.equal(t.ifSkipped, 2, "missing today's scheduled practice would cost one");
+
+  // The day after an on-day is a break: skipping it holds, doing it adds.
+  const onBreak = tend(historySince("2026-11-23", ["2026-11-16", "2026-11-18", "2026-11-20", "2026-11-22"], label, schedulePredicate(alt)));
+  assert.equal(onBreak.level, 4);
+  assert.equal(onBreak.todayScheduled, false, "Mon 23 is the break");
+  assert.equal(onBreak.ifSkipped, 4, "a break skipped holds steady");
+  assert.equal(onBreak.ifDone, 5, "a break practiced anyway still adds");
+
+  // Weekday schedules behave the same way through historySince.
+  const mwf: PracticeSchedule = { mode: "weekdays", daysOfWeek: [1, 3, 5] };
+  const tuesday = tend(historySince("2026-11-17", ["2026-11-16"], label, schedulePredicate(mwf)));
+  assert.equal(tuesday.todayScheduled, false);
+  assert.equal(tuesday.ifSkipped, 1, "Tuesday is not owed for a Mon/Wed/Fri practice");
+});
+
+check("practiceSchedule(user, …) folds fasting's columns and each JSON column", () => {
+  const base = {
+    mindBrainDumpSchedule: { mode: "weekdays", daysOfWeek: [2, 4] },
+    mindMeditationSchedule: null,
+    mindReadingSchedule: null,
+    mindWoopSchedule: null,
+    mindDisputationSchedule: null,
+    mindMantraSchedule: null,
+    mindGratitudeSchedule: null,
+    mindDuaSchedule: null,
+    heartRecitationSchedule: { mode: "alternating", anchor: "2026-11-16" },
+    fastScheduleMode: "weekdays",
+    fastAlternatingAnchor: null,
+    fastDaysOfWeek: [1, 4],
+  } as Parameters<typeof practiceSchedule>[0];
+  assert.deepEqual(practiceSchedule(base, "braindump"), {
+    mode: "weekdays",
+    daysOfWeek: [2, 4],
+  });
+  assert.deepEqual(practiceSchedule(base, "gratitude"), EVERY_DAY_SCHEDULE);
+  assert.deepEqual(practiceSchedule(base, "recitation"), {
+    mode: "alternating",
+    anchor: "2026-11-16",
+  });
+  assert.deepEqual(practiceSchedule(base, "fasting"), {
+    mode: "weekdays",
+    daysOfWeek: [1, 4],
+  });
+  const altFasting = {
+    ...base,
+    fastScheduleMode: "alternating",
+    fastAlternatingAnchor: "2026-11-23",
+  } as typeof base;
+  assert.deepEqual(practiceSchedule(altFasting, "fasting"), {
+    mode: "alternating",
+    anchor: "2026-11-23",
+  });
+});
+
+check("settings accepts schedule choices and rejects a dayless weekday pick", () => {
+  const base = {
+    timezone: "Asia/Karachi",
+    weekStart: "1",
+    pomodoroMinutes: "25",
+    shortBreakMinutes: "5",
+    longBreakMinutes: "15",
+    longBreakEvery: "4",
+  };
+  const withSchedules = settingsSchema.parse({
+    ...base,
+    mindMeditationSchedule: JSON.stringify({ mode: "weekdays", daysOfWeek: [5, 1, 3] }),
+    mindReadingSchedule: JSON.stringify({ mode: "alternating", startOffset: 1 }),
+    heartRecitationSchedule: JSON.stringify({ mode: "alternating", startOffset: 0 }),
+    fastScheduleMode: "alternating",
+    fastScheduleStartOffset: "1",
+    bodyExercisesScheduleMode: "alternating",
+    bodyExercisesScheduleStartOffset: "0",
+  });
+  assert.deepEqual(withSchedules.mindMeditationSchedule, {
+    mode: "weekdays",
+    daysOfWeek: [1, 3, 5],
+    startOffset: 0,
+  });
+  assert.deepEqual(withSchedules.mindReadingSchedule, {
+    mode: "alternating",
+    daysOfWeek: [],
+    startOffset: 1,
+  });
+  assert.equal(withSchedules.fastScheduleMode, "alternating");
+  assert.equal(withSchedules.bodyExercisesScheduleMode, "alternating");
+
+  // Absent schedules stay absent — a practice that wasn't rendered keeps its own.
+  const bare = settingsSchema.parse(base);
+  assert.equal(bare.mindMeditationSchedule, undefined);
+  assert.equal(bare.fastScheduleMode, "weekdays");
+
+  assert.equal(
+    settingsSchema.safeParse({
+      ...base,
+      mindMeditationSchedule: JSON.stringify({ mode: "weekdays", daysOfWeek: [] }),
+    }).success,
+    false,
+    "pick at least one day",
+  );
+  assert.equal(
+    settingsSchema.safeParse({
+      ...base,
+      mindMeditationSchedule: "not json",
+    }).success,
+    false,
+  );
 });
 
 console.log("\nending summary — close flow, averages, and validation");

@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { isValidTimeZone } from "@/lib/dates";
+import { isValidTimeZone, toISODate, todayLocal } from "@/lib/dates";
+import {
+  PRACTICE_SCHEDULE_COLUMNS,
+  choiceToSchedule,
+  type JsonSchedulablePractice,
+  type ScheduleChoice,
+} from "@/lib/practice-schedule";
 import {
   generateDesktopToken,
   sanitizeDeviceLabel,
@@ -16,6 +22,25 @@ import {
   formValues,
   settingsSchema,
 } from "@/lib/validation";
+
+/** A picker choice out of its hidden JSON field, or null when it isn't one.
+ *  Lenient on purpose — see the fasting note in `updateSettings`. */
+function safeParseChoice(raw: string): ScheduleChoice | null {
+  try {
+    const value = JSON.parse(raw) as ScheduleChoice;
+    if (value?.mode !== "weekdays" && value?.mode !== "alternating") return null;
+    const days = (value.daysOfWeek ?? []).filter(
+      (d) => Number.isInteger(d) && d >= 0 && d <= 6,
+    );
+    return {
+      mode: value.mode,
+      daysOfWeek: [...new Set(days)].sort((a, b) => a - b),
+      startOffset: value.startOffset === 1 ? 1 : 0,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export async function updateSettings(
   _previous: ActionState,
@@ -63,6 +88,14 @@ export async function updateSettings(
 
   const input = parsed.data;
 
+  // The fasting schedule choice rides the same hidden-field shape as the
+  // others but isn't part of settingsSchema (its weekdays already are, as
+  // fastDaysOfWeek) — parse it here, leniently: a malformed one leaves the
+  // fasting schedule where it was rather than failing the whole save.
+  const fastChoiceRaw = values.fastSchedule;
+  const fastChoice: ScheduleChoice | null =
+    typeof fastChoiceRaw === "string" ? safeParseChoice(fastChoiceRaw) : null;
+
   if (!isValidTimeZone(input.timezone)) {
     return {
       status: "error",
@@ -86,6 +119,46 @@ export async function updateSettings(
       fieldErrors: { longBreakMinutes: "Make this the longer of the two." },
     };
   }
+
+  // Practice schedules: picker choices become stored schedules anchored on
+  // the user's own today, so an alternating run's parity is the one the
+  // picker previewed. A practice that arrived unchecked (switched off, so
+  // no picker rendered) keeps the schedule it had.
+  const todayISO = toISODate(todayLocal(input.timezone));
+  const scheduleData: Record<string, unknown> = {};
+  const jsonPractices: {
+    practice: JsonSchedulablePractice;
+    choice: ScheduleChoice | undefined;
+  }[] = [
+    { practice: "braindump", choice: input.mindBrainDumpSchedule },
+    { practice: "meditate", choice: input.mindMeditationSchedule },
+    { practice: "reading", choice: input.mindReadingSchedule },
+    { practice: "wishes", choice: input.mindWoopSchedule },
+    { practice: "disputations", choice: input.mindDisputationSchedule },
+    { practice: "mantra", choice: input.mindMantraSchedule },
+    { practice: "gratitude", choice: input.mindGratitudeSchedule },
+    { practice: "dua", choice: input.mindDuaSchedule },
+    { practice: "recitation", choice: input.heartRecitationSchedule },
+  ];
+  for (const { practice, choice } of jsonPractices) {
+    if (choice) {
+      scheduleData[PRACTICE_SCHEDULE_COLUMNS[practice]] = choiceToSchedule(choice, todayISO);
+    }
+  }
+  // Fasting keeps its weekdays in fastDaysOfWeek; this save writes the mode
+  // beside them, and in alternating mode the anchor instead. Without a
+  // choice the mode is untouched too (the form always sends one when fasting
+  // is on, and carries the opening choice when it's off).
+  const fastSchedule = fastChoice ? choiceToSchedule(fastChoice, todayISO) : null;
+  const fastData: Record<string, unknown> = {};
+  if (fastSchedule) {
+    fastData.fastScheduleMode = fastSchedule.mode;
+    fastData.fastAlternatingAnchor =
+      fastSchedule.mode === "alternating" ? fastSchedule.anchor : null;
+  }
+  // Exercises: same split — weekdays live in the routine, never here. The
+  // mode and start offset are plain columns; /body turns them into a
+  // schedule against the routine's days.
 
   await prisma.user.update({
     where: { id: user.id },
@@ -127,6 +200,10 @@ export async function updateSettings(
       fastEatStart: input.fastEatStart,
       fastEatEnd: input.fastEatEnd,
       fastDaysOfWeek: input.fastDaysOfWeek,
+      bodyExercisesScheduleMode: input.bodyExercisesScheduleMode,
+      bodyExercisesScheduleStartOffset: input.bodyExercisesScheduleStartOffset,
+      ...scheduleData,
+      ...fastData,
     },
   });
 

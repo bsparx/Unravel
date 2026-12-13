@@ -9,6 +9,11 @@ import {
   readMantraSet,
   type MantraItem,
 } from "@/lib/mantras";
+import {
+  isScheduledOn,
+  practiceSchedule,
+  schedulePredicate,
+} from "@/lib/practice-schedule";
 import { historySince, tend, type Tending } from "@/lib/tending";
 
 export type CustomMantraRow = {
@@ -56,6 +61,9 @@ export const getMantraPrompt = cache(async (user: User): Promise<MantraPrompt | 
   if (!user.mindMantraEnabled) return null;
 
   const today = todayLocal(user.timezone);
+  // A break day never interrupts: the once-on-open prompt is for scheduled
+  // days only. Mantra stays open on /mind to type anyway.
+  if (!isScheduledOn(practiceSchedule(user, "mantra"), today)) return null;
   const [doneToday, customs] = await Promise.all([
     prisma.mantraLog.findUnique({
       where: { userId_date: { userId: user.id, date: today } },
@@ -113,6 +121,7 @@ export async function getMantraView(user: User): Promise<MantraView> {
         todayISO,
         logs.map((row) => toISODate(row.date)),
         (date) => dayLabel.format(date),
+        schedulePredicate(practiceSchedule(user, "mantra")),
       ),
     ),
     todayISO,

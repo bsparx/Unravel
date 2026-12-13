@@ -8,8 +8,9 @@ import { requireUser } from "@/lib/auth";
 import { bodyEnabled, getFasting } from "@/lib/body-data";
 import { enabledBodyTabs, type BodyEnabled, type BodyTab } from "@/lib/body-tabs";
 import { prisma } from "@/lib/db";
-import { toISODate, todayLocal } from "@/lib/dates";
+import { addDays, parseLocalDate, toISODate, todayLocal } from "@/lib/dates";
 import type { User } from "@/lib/generated/prisma/client";
+import { weekdaysSchedule } from "@/lib/practice-schedule";
 import { historySince, scheduledByWeekdays, tend } from "@/lib/tending";
 
 import { BodyBoard } from "./_components/body-board";
@@ -110,8 +111,29 @@ async function loadExercises(user: User): Promise<ExercisesData> {
   }
 
   const daysOfWeek = routine?.daysOfWeek ?? [];
+  // Exercises schedules by its routine's training days — unless Settings put
+  // it on an every-other-day run, anchored on today + the chosen start.
+  const exercisesSchedule =
+    user.bodyExercisesScheduleMode === "alternating"
+      ? {
+          mode: "alternating" as const,
+          anchor: toISODate(
+            addDays(today, user.bodyExercisesScheduleStartOffset ?? 0),
+          ),
+        }
+      : weekdaysSchedule(daysOfWeek);
   const isScheduled =
-    daysOfWeek.length > 0 ? scheduledByWeekdays(daysOfWeek) : () => false;
+    exercisesSchedule.mode === "alternating"
+      ? (_date: Date, dateISO: string) => {
+          const anchor = parseLocalDate(exercisesSchedule.anchor);
+          const day = parseLocalDate(dateISO);
+          if (!anchor || !day) return true;
+          const offset = Math.round((day.getTime() - anchor.getTime()) / 86_400_000);
+          return ((offset % 2) + 2) % 2 === 0;
+        }
+      : daysOfWeek.length > 0
+        ? scheduledByWeekdays(daysOfWeek)
+        : () => false;
 
   const tending = tend(
     historySince(

@@ -1,6 +1,7 @@
 import type { User } from "@/lib/generated/prisma/client";
 import { addDays, diffInDays, toISODate, toLocalDate, todayLocal } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
 import { STRIP_DAYS, historySince, tend, type Tending } from "@/lib/tending";
 import {
   endOf,
@@ -243,6 +244,7 @@ export async function getReading(user: User): Promise<ReadingView> {
         toISODate(today),
         readDays.map((row) => toISODate(row.date)),
         (date) => dayLabel.format(date),
+        schedulePredicate(practiceSchedule(user, "reading")),
       ),
     ),
   };

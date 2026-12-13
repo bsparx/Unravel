@@ -361,6 +361,19 @@ model User {
   mindReadingEnabled     Boolean @default(true)
   mindBrainDumpEnabled   Boolean @default(true)
   mindMantraEnabled      Boolean @default(true)
+  // Practice schedules (lib/practice-schedule.ts): when each practice is
+  // scheduled and when it's on a break. { mode: "weekdays", daysOfWeek } or
+  // { mode: "alternating", anchor } — the anchor is the first "on" day of an
+  // every-other-day run. Null is every day, as before. Break days hold the
+  // practice's scene steady and stay out of Statistics.
+  mindBrainDumpSchedule    Json?
+  mindMeditationSchedule   Json?
+  mindReadingSchedule      Json?
+  mindWoopSchedule         Json?
+  mindDisputationSchedule  Json?
+  mindMantraSchedule       Json?
+  mindGratitudeSchedule    Json?
+  mindDuaSchedule          Json?
   /// The daily mantra set: up to 5 keys, each a catalogue id from
   /// lib/mantras.ts or "custom:<CustomMantra.id>". Null is the starter set.
   mantraSet              Json?
@@ -376,6 +389,8 @@ model User {
   /// The daily set, [{ key, count }]: a catalogue id from lib/recitations.ts
   /// or "custom:<CustomRecitation.id>". Null is the default set.
   recitationSet          Json?
+  /// Recitation's schedule, same shapes as the Mind columns above.
+  heartRecitationSchedule Json?
 
   // Body. Exercises and intermittent fasting, each switchable; with both off
   // the page leaves the sidebar and the mobile bar.
@@ -384,6 +399,11 @@ model User {
   /// Whether the 14-stage tending scenes show on the Exercises and Fasting tabs.
   bodyExercisesSceneEnabled Boolean  @default(true)
   bodyFastingSceneEnabled   Boolean  @default(true)
+  /// Exercises' schedule mode (Settings): "weekdays" follows the routine's
+  /// training days; "alternating" trains every other day from the anchor
+  /// offset (0 = today, 1 = tomorrow) beside it. See lib/practice-schedule.ts.
+  bodyExercisesScheduleMode         String @default("weekdays")
+  bodyExercisesScheduleStartOffset  Int    @default(0)
   /// Which fast the plan is: an eating window by the clock, or Islamic
   /// (sawm), Fajr to Maghrib from the prayer city's timings.
   fastKind                  FastKind @default(INTERMITTENT)
@@ -394,6 +414,11 @@ model User {
   /// Scheduled fasting weekdays (0 = Sunday .. 6 = Saturday). Unscheduled
   /// days hold the Fasting scene steady instead of deducting a stage.
   fastDaysOfWeek            Int[]    @default([0, 1, 2, 3, 4, 5, 6])
+  /// Fasting's schedule mode beside its weekdays: "weekdays" (the
+  /// fastDaysOfWeek above) or "alternating" — every other day, anchored on
+  /// fastAlternatingAnchor, the first "on" day. See lib/practice-schedule.ts.
+  fastScheduleMode          String   @default("weekdays")
+  fastAlternatingAnchor     String?
 
   // Close the day. When on, /close starts with an Ending Summary comparing
   // today's habits & hours against monthly and weekday averages, with optional

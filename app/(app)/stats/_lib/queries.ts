@@ -30,6 +30,7 @@ import {
   recitationPracticeSeconds,
   woopPracticeSeconds,
 } from "@/lib/practice-time";
+import { practiceSchedule, describeSchedule, isScheduledOn } from "@/lib/practice-schedule";
 import { pagesRead } from "@/lib/reading";
 import { describeRecurrence, isDueOn } from "@/lib/recurrence";
 import {
@@ -329,14 +330,18 @@ export async function getStatsRange(
       id: mindItemId(tab),
       group: "mind" as const,
       title: MIND_PRACTICE_LABELS[tab],
-      scheduleLabel: "Mind",
+      scheduleLabel: describeSchedule(practiceSchedule(user, tab)),
       timeHint: MIND_TIME_HINTS[tab],
     })),
     ...enabledHeart.map((tab) => ({
       id: heartItemId(tab),
       group: "heart" as const,
       title: HEART_PRACTICE_LABELS[tab],
-      scheduleLabel: "Heart",
+      // The five prayers are daily by nature; the other three carry schedules.
+      scheduleLabel:
+        tab === "prayer"
+          ? "Every day"
+          : describeSchedule(practiceSchedule(user, tab)),
       timeHint: HEART_TIME_HINTS[tab],
     })),
   ];
@@ -687,9 +692,13 @@ export async function getStatsRange(
       }
     }
 
-    // 2. Mind practices (Settings-enabled only)
+    // 2. Mind practices (Settings-enabled only). Break days — weekdays the
+    // practice isn't scheduled on, or the off day of an alternating run —
+    // count as inactive, exactly like a habit's off-day: never deducted,
+    // and practicing anyway reads as a bonus.
     for (const tab of enabledMind) {
       const id = mindItemId(tab);
+      const scheduled = isScheduledOn(practiceSchedule(user, tab), date);
       let done = false;
       let detail: string | null = null;
       let firstAt: Date | null = null;
@@ -761,7 +770,15 @@ export async function getStatsRange(
 
       dayItems[id] = {
         itemId: id,
-        status: done ? "done" : isToday ? "open" : "missed",
+        status: !scheduled
+          ? done
+            ? "bonus"
+            : "inactive"
+          : done
+            ? "done"
+            : isToday
+              ? "open"
+              : "missed",
         detail,
         ...(done
           ? {
@@ -773,9 +790,12 @@ export async function getStatsRange(
       };
     }
 
-    // 3. Heart practices (Settings-enabled only)
+    // 3. Heart practices (Settings-enabled only). Prayer is daily; gratitude,
+    // du'a and recitation carry schedules, with the same break-day rule.
     for (const tab of enabledHeart) {
       const id = heartItemId(tab);
+      const scheduled =
+        tab === "prayer" ? true : isScheduledOn(practiceSchedule(user, tab), date);
       let done = false;
       let detail: string | null = null;
       let firstAt: Date | null = null;
@@ -818,7 +838,15 @@ export async function getStatsRange(
 
       dayItems[id] = {
         itemId: id,
-        status: done ? "done" : isToday ? "open" : "missed",
+        status: !scheduled
+          ? done
+            ? "bonus"
+            : "inactive"
+          : done
+            ? "done"
+            : isToday
+              ? "open"
+              : "missed",
         detail,
         ...(done ? { ...timeFields(firstAt), practiceSeconds } : {}),
       };

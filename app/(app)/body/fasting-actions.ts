@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/auth";
 import { islamicDays, islamicSpan } from "@/lib/body-data";
-import { localInputToInstant } from "@/lib/dates";
+import { localInputToInstant, toISODate, todayLocal } from "@/lib/dates";
 import { prisma } from "@/lib/db";
+import { choiceToSchedule } from "@/lib/practice-schedule";
 import {
   fastMinutes,
   islamicDayFor,
@@ -200,6 +201,19 @@ export async function setFastingPlan(formData: FormData): Promise<ActionState> {
   const parsed = fastPlanSchema.safeParse(formValues(formData));
   if (!parsed.success) return invalid(parsed.error);
 
+  // The schedule ride-along: weekdays land in fastDaysOfWeek as always; an
+  // alternating choice writes the mode and its anchor (in the user's today)
+  // instead, and a weekdays choice clears the anchor back out.
+  const schedule = parsed.data.schedule
+    ? choiceToSchedule(parsed.data.schedule, toISODate(todayLocal(user.timezone)))
+    : null;
+  const scheduleData =
+    schedule?.mode === "alternating"
+      ? { fastScheduleMode: "alternating" as const, fastAlternatingAnchor: schedule.anchor }
+      : schedule?.mode === "weekdays"
+        ? { fastScheduleMode: "weekdays" as const, fastAlternatingAnchor: null }
+        : {};
+
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -207,6 +221,7 @@ export async function setFastingPlan(formData: FormData): Promise<ActionState> {
       fastEatStart: parsed.data.eatStart,
       fastEatEnd: parsed.data.eatEnd,
       ...(parsed.data.daysOfWeek ? { fastDaysOfWeek: parsed.data.daysOfWeek } : {}),
+      ...scheduleData,
     },
   });
 
