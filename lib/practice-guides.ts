@@ -174,7 +174,7 @@ export const GUIDES: Record<GuideKey, PracticeGuide> = {
     steps: [
       {
         title: "Pick an easy one",
-        body: "Start with box breathing at 4 counts for 5 minutes. It's marked easy. Try harder ones later.",
+        body: "Start with Bhramari Pranayama for 5 minutes. It's marked easy. Try harder ones later.",
       },
       {
         title: "Follow the orb",

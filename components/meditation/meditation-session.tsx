@@ -24,7 +24,7 @@ import {
 } from "@/lib/meditations";
 
 import { GardenScene } from "./garden-scene";
-import { bead, bell, breathCue, buzz, readPrefs, writePrefs, type SoundPrefs } from "./sound";
+import { bead, bell, breathCue, buzz, humCue, readPrefs, writePrefs, type SoundPrefs } from "./sound";
 
 export type SessionResult = { seconds: number; count: number | null; completed: boolean; startedAt: Date };
 
@@ -182,8 +182,12 @@ export function MeditationSession({
         if (moment.index !== l.index || moment.cycle !== l.cycle) {
           l.index = moment.index;
           l.cycle = moment.cycle;
-          if (prefsRef.current.sound) void breathCue(moment.phase.cue);
-          if (prefsRef.current.haptics) buzz(moment.phase.cue === "in" ? 24 : moment.phase.cue === "out" ? [12, 40, 12] : 8);
+          if (prefsRef.current.sound) {
+            if (moment.phase.cue === "hum") void humCue(moment.phase.seconds);
+            else void breathCue(moment.phase.cue);
+          }
+          if (prefsRef.current.haptics)
+            buzz(moment.phase.cue === "in" ? 24 : moment.phase.cue === "out" || moment.phase.cue === "hum" ? [12, 40, 12] : 8);
         }
         const shown = `${moment.index}-${moment.cycle}-${moment.countdown}`;
         if (shown !== l.shown) {

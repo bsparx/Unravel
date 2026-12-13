@@ -212,19 +212,19 @@ function DumpExample() {
 /** One easy sitting, step by step. */
 function SittingExample() {
   const beats = [
-    ["Pick", "Box breathing, 4 counts, 5 minutes. Marked easy."],
+    ["Pick", "Bhramari Pranayama, 5 minutes. Marked easy."],
     ["Settle", "Sit upright, feet on the floor, phone face down. Tap Begin."],
     [
       "Breathe",
-      "In for 4 as the orb grows, hold for 4, out for 4 as it shrinks, hold for 4. That's one box; it's about 16 seconds.",
+      "In for 4 as the orb grows, then hum out for 8 as it shrinks, like a bee. That's one breath; it's about 12 seconds.",
     ],
     [
       "Drift and return",
-      "Somewhere around minute two you'll be thinking about lunch. Notice it, and come back to the next count.",
+      "Somewhere around minute two you'll be thinking about lunch. Notice it, and come back to the next hum.",
     ],
     [
       "Done",
-      "The chime ends it. Five minutes, about 19 boxes, and the garden grows tonight.",
+      "The chime ends it. Five minutes, about 25 humming breaths, and the garden grows tonight.",
     ],
   ] as const;
   return (

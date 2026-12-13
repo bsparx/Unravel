@@ -72,6 +72,36 @@ export async function breathCue(cue: "in" | "hold-in" | "out" | "hold-out") {
   osc.stop(now + 1);
 }
 
+/**
+ * The Bhramari hum: a low, quiet tone held for the whole humming out-breath,
+ * under the sitter's own hum rather than over it.
+ */
+export async function humCue(seconds: number) {
+  const ctx = await audio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, now);
+  amp.gain.exponentialRampToValueAtTime(0.045, now + 0.4);
+  amp.gain.setValueAtTime(0.045, now + Math.max(0.4, seconds - 0.6));
+  amp.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+  amp.connect(ctx.destination);
+  const fundamental = ctx.createOscillator();
+  fundamental.type = "sine";
+  fundamental.frequency.value = 147;
+  fundamental.connect(amp);
+  fundamental.start(now);
+  fundamental.stop(now + seconds + 0.1);
+  const harmonic = ctx.createOscillator();
+  harmonic.type = "sine";
+  harmonic.frequency.value = 294;
+  const harmonicGain = ctx.createGain();
+  harmonicGain.gain.value = 0.35;
+  harmonic.connect(harmonicGain).connect(amp);
+  harmonic.start(now);
+  harmonic.stop(now + seconds + 0.1);
+}
+
 /** The click of a bead: tiny and wooden. */
 export async function bead(last = false) {
   const ctx = await audio();

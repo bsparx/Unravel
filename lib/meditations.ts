@@ -8,7 +8,7 @@
 export type Level = "easy" | "medium" | "hard";
 export type Family = "breathing" | "dhikr" | "guided" | "stillness";
 export type Mode = "breath" | "dhikr" | "guided" | "count" | "silent";
-export type Cue = "in" | "hold-in" | "out" | "hold-out";
+export type Cue = "in" | "hold-in" | "out" | "hold-out" | "hum";
 
 export type BreathPhase = {
   cue: Cue;
@@ -96,6 +96,7 @@ const inhale = (seconds: number, to = 1, label = "Breathe in"): BreathPhase => (
 const exhale = (seconds: number, label = "Breathe out"): BreathPhase => ({ cue: "out", label, seconds, to: 0 });
 const holdIn = (seconds: number): BreathPhase => ({ cue: "hold-in", label: "Hold", seconds, to: 1 });
 const holdOut = (seconds: number): BreathPhase => ({ cue: "hold-out", label: "Hold", seconds, to: 0 });
+const hum = (seconds: number): BreathPhase => ({ cue: "hum", label: "Hum out", seconds, to: 0 });
 
 // ---------------------------------------------------------------- dhikr
 
@@ -176,6 +177,19 @@ const LOVING_KINDNESS = [
 ] as const;
 
 export const MEDITATIONS: readonly Meditation[] = [
+  {
+    id: "bhramari",
+    name: "Bhramari Pranayama",
+    family: "breathing",
+    mode: "breath",
+    blurb: "Breathe in, then hum out like a bee. The humming bee breath.",
+    how: "Sit tall and breathe in through the nose for four. Then close your lips (ears gently covered if you like) and hum on the breath out, steady and low like a bee, letting the hum run the whole out-breath. No holds: in for four, humming out for eight.",
+    level: () => "easy",
+    controls: { minutes: true },
+    defaults: { minutes: 5 },
+    shape: "circle",
+    pattern: () => [inhale(4), hum(8)],
+  },
   {
     id: "resonant",
     name: "Resonant breathing",

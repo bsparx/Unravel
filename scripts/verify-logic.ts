@@ -4132,6 +4132,12 @@ check("the named patterns breathe the way they say", () => {
   assert.deepEqual(sigh.map((p) => p.cue), ["in", "in", "out"]);
   assert.ok(sigh[0].to < sigh[1].to, "the second sip tops the breath up");
   assert.deepEqual(findMeditation("longer-exhale")!.pattern!({ out: 8 }).map((p) => p.seconds), [4, 8]);
+  const bhramari = findMeditation("bhramari")!;
+  assert.deepEqual(bhramari.pattern!({}).map((p) => p.seconds), [4, 8]);
+  assert.deepEqual(bhramari.pattern!({}).map((p) => p.cue), ["in", "hum"]);
+  assert.equal(bhramari.level(bhramari.defaults), "easy");
+  assert.deepEqual(normalizeOptions(bhramari, {}), { minutes: 5 });
+  assert.equal(plannedSeconds(bhramari, { minutes: 5 }), 300);
   // Every meditation has a level at its defaults, and ids are unique.
   assert.equal(new Set(MEDITATIONS.map((m) => m.id)).size, MEDITATIONS.length);
   for (const m of MEDITATIONS) assert.ok(["easy", "medium", "hard"].includes(m.level(m.defaults)));
@@ -4198,6 +4204,10 @@ check("options are normalised, and only exact ones are accepted", () => {
   assert.equal(meditationSessionSchema.safeParse({ ...base, seconds: "64", kind: "levitation" }).success, false);
   assert.equal(meditationSessionSchema.safeParse({ ...base, seconds: "64", options: JSON.stringify({ n: 3, minutes: 1 }) }).success, false);
   assert.equal(meditationSessionSchema.safeParse({ ...base, seconds: "64", startedAt: new Date(Date.now() + 3_600_000).toISOString() }).success, false);
+  assert.equal(
+    meditationSessionSchema.safeParse({ kind: "bhramari", options: JSON.stringify({ minutes: 1 }), seconds: "60", completed: "true", startedAt: base.startedAt }).success,
+    true,
+  );
   // Dhikr has no planned length, so any honest length is fine.
   assert.equal(
     meditationSessionSchema.safeParse({ kind: "dhikr", options: JSON.stringify({ set: "tasbih" }), seconds: "900", count: "100", completed: "true", startedAt: base.startedAt }).success,

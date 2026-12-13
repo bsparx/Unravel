@@ -15,7 +15,7 @@ import { findMeditation, normalizeOptions } from "@/lib/meditations";
 
 import { deleteMeditation } from "../actions";
 
-const DEFAULT_CHOICE: MeditationChoice = { kind: "box", options: { n: 4, minutes: 5 } };
+const DEFAULT_CHOICE: MeditationChoice = { kind: "bhramari", options: { minutes: 5 } };
 const PAGE_SIZE = 10;
 
 /**
