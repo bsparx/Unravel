@@ -12,7 +12,7 @@ import {
 } from "@/lib/meditations";
 import { getReading, type ReadingView } from "@/lib/reading-data";
 import { getMantraView, type MantraView } from "@/lib/mantra-data";
-import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
+import { describeSchedule, practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
 import { STRIP_DAYS, historySince, tend, type Tending } from "@/lib/tending";
 
 /** How far back the journal on each daily tab reaches. */
@@ -87,6 +87,8 @@ export type MindEnabled = {
 
 export type MindView = {
   enabled: MindEnabled;
+  /** Human-readable schedule per Mind practice ("Every day", "Mon, Wed", "Every other day"). */
+  scheduleLabels: Record<keyof MindEnabled, string>;
   active: WishCard[];
   settled: WishCard[];
   disputations: DisputationCard[];
@@ -345,6 +347,14 @@ export async function getMind(user: User): Promise<MindView> {
 
   return {
     enabled: mindEnabled(user),
+    scheduleLabels: {
+      braindump: describeSchedule(practiceSchedule(user, "braindump")),
+      meditate: describeSchedule(practiceSchedule(user, "meditate")),
+      reading: describeSchedule(practiceSchedule(user, "reading")),
+      wishes: describeSchedule(practiceSchedule(user, "wishes")),
+      disputations: describeSchedule(practiceSchedule(user, "disputations")),
+      mantra: describeSchedule(practiceSchedule(user, "mantra")),
+    },
     braindump,
     mantra,
     wishTending: tend(

@@ -26,6 +26,11 @@ import type { Priority, TimerMode, User } from "@/lib/generated/prisma/client";
 import { heartEnabled } from "@/lib/heart-data";
 import { mindEnabled } from "@/lib/mind-data";
 import { practiceDoneDays } from "@/lib/practice-days";
+import {
+  exercisesSchedule,
+  isScheduledOn,
+  practiceSchedule,
+} from "@/lib/practice-schedule";
 import { describeRecurrence, isDueOn } from "@/lib/recurrence";
 import { historySince, tend, type Tending } from "@/lib/tending";
 import { buildTimerHref } from "@/lib/timer-url";
@@ -232,7 +237,7 @@ export async function getFrogDays(user: User, dates: readonly Date[]): Promise<F
   const to = dates.reduce((max, date) => (date > max ? date : max), dates[0]);
   const practices = enabledPractices(user);
 
-  const [rows, habits, todos, occurrences] = await Promise.all([
+  const [rows, habits, todos, occurrences, routine] = await Promise.all([
     prisma.frog.findMany({
       where: { userId: user.id, date: { in: [...dates] } },
       orderBy: [{ date: "asc" }, { position: "asc" }],
@@ -250,7 +255,22 @@ export async function getFrogDays(user: User, dates: readonly Date[]): Promise<F
       where: { userId: user.id, date: { gte: from, lte: to }, status: "DONE" },
       select: { taskId: true, date: true },
     }),
+    practices.includes("exercises")
+      ? prisma.exerciseRoutine.findFirst({
+          where: { userId: user.id },
+          select: { daysOfWeek: true },
+        })
+      : Promise.resolve(null),
   ]);
+
+  const isPracticeScheduledOn = (practice: FrogPractice, day: Date): boolean => {
+    if (practice === "prayer" || practice === "development") return true;
+    if (practice === "exercises") {
+      if (user.bodyExercisesScheduleMode !== "alternating" && !routine) return true;
+      return isScheduledOn(exercisesSchedule(user, routine?.daysOfWeek ?? []), day);
+    }
+    return isScheduledOn(practiceSchedule(user, practice), day);
+  };
 
   // Practices chosen as frogs on these days may since have been switched
   // off; they're still read, so an old frog still shows as eaten.
@@ -296,16 +316,18 @@ export async function getFrogDays(user: User, dates: readonly Date[]): Promise<F
           done: habitDone.has(`${task.id}:${iso}`),
           section: null,
         })),
-      ...practices.map((practice) => ({
-        key: frogKey({ kind: "practice", id: practice }),
-        kind: "practice" as const,
-        id: practice,
-        title: PRACTICE_INFO[practice].label,
-        detail: PRACTICE_INFO[practice].section,
-        group: "practices" as const,
-        done: done.get(practice)?.has(iso) ?? false,
-        section: PRACTICE_INFO[practice].section,
-      })),
+      ...practices
+        .filter((practice) => isPracticeScheduledOn(practice, day))
+        .map((practice) => ({
+          key: frogKey({ kind: "practice", id: practice }),
+          kind: "practice" as const,
+          id: practice,
+          title: PRACTICE_INFO[practice].label,
+          detail: PRACTICE_INFO[practice].section,
+          group: "practices" as const,
+          done: done.get(practice)?.has(iso) ?? false,
+          section: PRACTICE_INFO[practice].section,
+        })),
       ...sortedTodos
         .map((task): FrogCandidate => {
           const group: CandidateGroup = !task.dueDate

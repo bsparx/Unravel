@@ -32,6 +32,7 @@ import {
 import { formatDuration } from "@/lib/dates";
 import { hasEndingSummaryNotes } from "@/lib/ending-summary";
 import {
+  partitionDayItems,
   summarizeDay,
   type DayItemEntry,
   type StatsDayRecord,
@@ -98,16 +99,17 @@ export function DayDetailSheet({
           ? `${practiceTimeEntries.length} ${practiceTimeEntries.length === 1 ? "practice" : "practices"}`
           : "Nothing tracked";
 
-  const activeHabits = habitItems.filter((item) => {
-    const status = day.items[item.id]?.status;
-    return status !== "inactive" && status !== "bonus";
-  });
-  const bonusHabits = habitItems.filter(
-    (item) => day.items[item.id]?.status === "bonus",
-  );
-  const inactiveHabits = habitItems.filter(
-    (item) => day.items[item.id]?.status === "inactive",
-  );
+  const habits = partitionDayItems(habitItems, day.items);
+  const mind = partitionDayItems(mindItems, day.items);
+  const heart = partitionDayItems(heartItems, day.items);
+
+  const hasAnyVisibleQuota =
+    habits.active.length > 0 ||
+    habits.bonus.length > 0 ||
+    mind.active.length > 0 ||
+    mind.bonus.length > 0 ||
+    heart.active.length > 0 ||
+    heart.bonus.length > 0;
 
   const badgeLabel = day.isToday
     ? "Today"
@@ -343,80 +345,43 @@ export function DayDetailSheet({
             </section>
           )}
 
-          {/* Habits section */}
-          {habitItems.length > 0 && (
-            <section className="space-y-2.5">
-              <SectionHeading icon={Repeat} label="Habits" />
-
-              {activeHabits.length > 0 ? (
-                <ul className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/60">
-                  {activeHabits.map((item) => (
-                    <ItemRow
-                      key={item.id}
-                      item={item}
-                      entry={day.items[item.id]}
-                    />
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-2xl border border-dashed border-border/70 px-4 py-3 text-label text-muted-foreground">
-                  None of your selected habits were scheduled for this day.
-                </p>
-              )}
-
-              {bonusHabits.length > 0 && (
-                <ul className="divide-y divide-border/50 rounded-2xl border border-flow/30 bg-flow-muted/35">
-                  {bonusHabits.map((item) => (
-                    <ItemRow
-                      key={item.id}
-                      item={item}
-                      entry={day.items[item.id]}
-                    />
-                  ))}
-                </ul>
-              )}
-
-              {inactiveHabits.length > 0 && (
-                <p className="px-1 text-micro leading-relaxed text-muted-foreground">
-                  <span className="font-medium text-foreground/80">
-                    Not active this day (not deducted):
-                  </span>{" "}
-                  {inactiveHabits.map((h) => h.title).join(", ")}
-                </p>
-              )}
-            </section>
+          {/* Habits section — only habits active (or done as bonus) on this day */}
+          {(habits.active.length > 0 || habits.bonus.length > 0) && (
+            <GroupSection
+              icon={Repeat}
+              label="Habits"
+              active={habits.active}
+              bonus={habits.bonus}
+              dayItems={day.items}
+            />
           )}
 
-          {/* Mind section */}
-          {mindItems.length > 0 && (
-            <section className="space-y-2.5">
-              <SectionHeading icon={Brain} label="Mind" />
-              <ul className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/60">
-                {mindItems.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    entry={day.items[item.id]}
-                  />
-                ))}
-              </ul>
-            </section>
+          {/* Mind section — only Mind practices active (or done as bonus) on this day */}
+          {(mind.active.length > 0 || mind.bonus.length > 0) && (
+            <GroupSection
+              icon={Brain}
+              label="Mind"
+              active={mind.active}
+              bonus={mind.bonus}
+              dayItems={day.items}
+            />
           )}
 
-          {/* Heart section */}
-          {heartItems.length > 0 && (
-            <section className="space-y-2.5">
-              <SectionHeading icon={HandHeart} label="Heart" />
-              <ul className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/60">
-                {heartItems.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    entry={day.items[item.id]}
-                  />
-                ))}
-              </ul>
-            </section>
+          {/* Heart section — only Heart practices active (or done as bonus) on this day */}
+          {(heart.active.length > 0 || heart.bonus.length > 0) && (
+            <GroupSection
+              icon={HandHeart}
+              label="Heart"
+              active={heart.active}
+              bonus={heart.bonus}
+              dayItems={day.items}
+            />
+          )}
+
+          {selectedItems.length > 0 && !hasAnyVisibleQuota && (
+            <p className="rounded-2xl border border-dashed border-border/70 px-4 py-3 text-label text-muted-foreground">
+              None of your selected habits or practices were scheduled for this day.
+            </p>
           )}
 
           {/* Productive time sessions + credited Mind & Heart practices */}
@@ -531,6 +496,42 @@ export function DayDetailSheet({
   );
 }
 
+function GroupSection({
+  icon,
+  label,
+  active,
+  bonus,
+  dayItems,
+}: {
+  icon: typeof Repeat;
+  label: string;
+  active: readonly TrackableItem[];
+  bonus: readonly TrackableItem[];
+  dayItems: Readonly<Record<string, DayItemEntry | undefined>>;
+}) {
+  return (
+    <section className="space-y-2.5">
+      <SectionHeading icon={icon} label={label} />
+
+      {active.length > 0 && (
+        <ul className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/60">
+          {active.map((item) => (
+            <ItemRow key={item.id} item={item} entry={dayItems[item.id]} />
+          ))}
+        </ul>
+      )}
+
+      {bonus.length > 0 && (
+        <ul className="divide-y divide-border/50 rounded-2xl border border-flow/30 bg-flow-muted/35">
+          {bonus.map((item) => (
+            <ItemRow key={item.id} item={item} entry={dayItems[item.id]} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function SectionHeading({
   icon: Icon,
   label,
@@ -557,6 +558,7 @@ function ItemRow({
   const isDone = status === "done" || status === "bonus";
   const isSkipped = status === "skipped";
   const isOpen = status === "open";
+  const isInactive = status === "inactive";
   const checkedTime = isDone ? entry?.completedTime ?? null : null;
   const creditedSeconds = isDone ? entry?.practiceSeconds ?? 0 : 0;
 
@@ -642,9 +644,11 @@ function ItemRow({
             ? checkedTime ?? "Done"
             : isSkipped
               ? "Skipped"
-              : isOpen
-                ? "Still open"
-                : "Not done"}
+              : isInactive
+                ? "Not scheduled"
+                : isOpen
+                  ? "Still open"
+                  : "Not done"}
         </span>
       </div>
     </li>

@@ -471,6 +471,38 @@ export function filterSelectedIds(
   return selected;
 }
 
+/**
+ * Partition a day's trackable items (for Habits, Mind, or Heart) into:
+ *   - `active`: scheduled on this day (`done`, `skipped`, `open`, `missed`)
+ *   - `bonus`: not scheduled on this day, but completed anyway
+ *   - `inactive`: not scheduled and not completed (hidden from the day's quota)
+ */
+export function partitionDayItems(
+  items: readonly TrackableItem[],
+  dayItems: Readonly<Record<string, DayItemEntry | undefined>>,
+): {
+  active: TrackableItem[];
+  bonus: TrackableItem[];
+  inactive: TrackableItem[];
+} {
+  const active: TrackableItem[] = [];
+  const bonus: TrackableItem[] = [];
+  const inactive: TrackableItem[] = [];
+
+  for (const item of items) {
+    const status = dayItems[item.id]?.status;
+    if (status === "inactive") {
+      inactive.push(item);
+    } else if (status === "bonus") {
+      bonus.push(item);
+    } else {
+      active.push(item);
+    }
+  }
+
+  return { active, bonus, inactive };
+}
+
 export type CompletionLevel = "none" | "empty" | "low" | "mid" | "high" | "full";
 
 /** Discrete visual fill level for a day's habit completion ratio. */

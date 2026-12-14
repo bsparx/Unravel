@@ -12,7 +12,7 @@ import {
   type PracticeKind,
   type PracticePage,
 } from "@/lib/practices";
-import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
+import { describeSchedule, practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
 import {
   CUSTOM_PREFIX,
   readSet,
@@ -74,6 +74,8 @@ export type PrayerHabitView = {
 
 export type HeartView = {
   enabled: HeartEnabled;
+  /** Human-readable schedule per Heart practice ("Every day", "Mon, Wed", "Every other day"). */
+  scheduleLabels: Record<keyof HeartEnabled, string>;
   prayer: PrayerHabitView;
   gratitude: PracticeView;
   dua: PracticeView;
@@ -200,6 +202,12 @@ export async function getHeart(user: User): Promise<HeartView> {
 
   return {
     enabled,
+    scheduleLabels: {
+      prayer: "Every day",
+      gratitude: describeSchedule(practiceSchedule(user, "gratitude")),
+      dua: describeSchedule(practiceSchedule(user, "dua")),
+      recitation: describeSchedule(practiceSchedule(user, "recitation")),
+    },
     prayer: {
       cycle,
       tending: tend(historySince(prayerTodayISO, fullPrayerDays(prayerChecks), label)),

@@ -18,7 +18,14 @@ import { primeAudio } from "@/components/meditation/sound";
 import { BookDialog } from "@/components/reading/book-dialog";
 import { LogReadingDialog } from "@/components/reading/log-reading-dialog";
 import { Button } from "@/components/ui/button";
-import { SectionTabs, useUrlTab, type TabDot } from "@/components/section-tabs";
+import {
+  OffDayBanner,
+  OffDayTabsMenu,
+  RestDayCard,
+  SectionTabs,
+  useUrlTab,
+  type TabDot,
+} from "@/components/section-tabs";
 import { WishRehearsal } from "@/components/wish-rehearsal";
 import { WoopRitual } from "@/components/woop-ritual";
 import type { DisputationCard, DisputationFields } from "@/lib/disputation";
@@ -27,7 +34,7 @@ import type { CustomMantraRow } from "@/lib/mantra-data";
 import type { DumpRow, MindView } from "@/lib/mind-data";
 import type { ShelfBook } from "@/lib/reading-data";
 import type { Tending } from "@/lib/tending";
-import { MIND_TABS, type MindTab } from "@/lib/mind-tabs";
+import type { MindTab } from "@/lib/mind-tabs";
 import type { WishCard, WoopFields } from "@/lib/woop";
 import { findMeditation } from "@/lib/meditations";
 
@@ -88,21 +95,33 @@ const DOT: Record<MindTab, TabDot> = {
   mantra: { colour: "bg-[var(--mantra-dot)]", done: "You've typed your mantras today", not: "No mantras typed yet today", srDone: "(done today)", srNot: "(not yet today)" },
 };
 
+const DOT_COLOURS: Record<MindTab, string> = {
+  braindump: DOT.braindump.colour,
+  meditate: DOT.meditate.colour,
+  reading: DOT.reading.colour,
+  wishes: DOT.wishes.colour,
+  disputations: DOT.disputations.colour,
+  mantra: DOT.mantra.colour,
+};
+
 /**
- * /mind: up to five practices behind one switch, for the head: emptying it,
- * stilling it, feeding it, aiming it and arguing with it. Gratitude and du'a
- * live on /heart.
+ * /mind: up to six practices behind one switch, for the head: emptying it,
+ * stilling it, feeding it, aiming it, arguing with it, and grounding it.
+ * Gratitude and du'a live on /heart.
  */
 export function MindBoard({
   initialTab,
+  activeTabs,
+  offDayTabs,
   view,
 }: {
-  initialTab: MindTab;
+  initialTab: MindTab | null;
+  activeTabs: MindTab[];
+  offDayTabs: MindTab[];
   view: MindView;
 }) {
-  const { enabled, active, settled, disputations } = view;
-  const tabs = MIND_TABS.filter((tab) => enabled[tab]);
-  const [tab, switchTab] = useUrlTab<MindTab>(initialTab, tabs);
+  const { active, settled, disputations } = view;
+  const [tab, switchTab] = useUrlTab<MindTab>(initialTab, activeTabs);
   const [editing, setEditing] = useState<Editing>(null);
   const [customizingMantra, setCustomizingMantra] = useState(false);
 
@@ -286,100 +305,135 @@ export function MindBoard({
 
   const showNew =
     (tab === "wishes" && active.length > 0) || (tab === "disputations" && disputations.length > 0);
+  const isViewingOffDay = tab !== null && offDayTabs.includes(tab);
 
   return (
     <div>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <SectionTabs
-          label="Mind sections"
-          idPrefix="mind"
-          tabs={tabs}
-          value={tab}
-          onChange={switchTab}
+      {(activeTabs.length > 0 || isViewingOffDay) && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <SectionTabs
+              label="Mind sections"
+              idPrefix="mind"
+              tabs={activeTabs}
+              value={tab}
+              onChange={switchTab}
+              labels={LABELS}
+              dots={DOT}
+              doneToday={doneToday}
+            />
+            <OffDayTabsMenu
+              offDayTabs={offDayTabs}
+              value={tab}
+              onSelect={switchTab}
+              labels={LABELS}
+              scheduleLabels={view.scheduleLabels}
+              doneToday={doneToday}
+              dotColours={DOT_COLOURS}
+            />
+          </div>
+
+          {/* An empty section carries its own call to action in the sky card;
+              one button per intent on screen. */}
+          {showNew && (
+            <Button
+              type="button"
+              className="rounded-full"
+              onClick={() =>
+                setEditing(tab === "wishes" ? { kind: "wish", card: null } : { kind: "disputation", card: null })
+              }
+            >
+              <Plus className="size-4" aria-hidden />
+              {tab === "wishes" ? "New wish" : "New disputation"}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {tab === null ? (
+        <RestDayCard
+          sectionName="Mind"
+          settingsHash="mind"
+          offDayTabs={offDayTabs}
           labels={LABELS}
-          dots={DOT}
+          scheduleLabels={view.scheduleLabels}
           doneToday={doneToday}
+          onOpenTab={switchTab}
         />
-
-        {/* An empty section carries its own call to action in the sky card;
-            one button per intent on screen. */}
-        {showNew && (
-          <Button
-            type="button"
-            className="rounded-full"
-            onClick={() =>
-              setEditing(tab === "wishes" ? { kind: "wish", card: null } : { kind: "disputation", card: null })
-            }
-          >
-            <Plus className="size-4" aria-hidden />
-            {tab === "wishes" ? "New wish" : "New disputation"}
-          </Button>
-        )}
-      </div>
-
-      <section id={`mind-${tab}`} role="tabpanel" aria-label={LABELS[tab]}>
-        {tab === "wishes" && (
-          <WishesPanel
-            active={active}
-            settled={settled}
-            tending={view.wishTending}
-            rehearsedToday={view.rehearsedToday}
-            onNew={() => setEditing({ kind: "wish", card: null })}
-            onOpen={(card) => setEditing({ kind: "wish", card })}
-            onRehearse={(card) => setEditing({ kind: "rehearse", card })}
-          />
-        )}
-        {tab === "disputations" && (
-          <DisputationsPanel
-            entries={disputations}
-            tending={view.disputationTending}
-            onNew={() => setEditing({ kind: "disputation", card: null })}
-            onOpen={(card) => setEditing({ kind: "disputation", card })}
-            onRevisit={(card) => setEditing({ kind: "revisit", card })}
-          />
-        )}
-        {tab === "braindump" && (
-          <BrainDumpPanel
-            view={view.braindump}
-            onBegin={(dump, minutes) =>
-              setEditing({ kind: "dump", dump, minutes, tending: view.braindump.tending })
-            }
-            onPaper={(dump) => setEditing({ kind: "dump-paper", dump })}
-            onOpen={(row) => setEditing({ kind: "dump-read", row })}
-          />
-        )}
-        {tab === "meditate" && (
-          <MeditatePanel
-            view={view.meditation}
-            onBegin={(choice) => {
-              // The tap that begins is the gesture browsers want before sound.
-              primeAudio();
-              setEditing({ kind: "meditation", choice, tending: view.meditation.tending });
-            }}
-          />
-        )}
-        {tab === "reading" && (
-          <ReadingPanel
-            view={view.reading}
-            onAdd={() => setEditing({ kind: "book" })}
-            onLog={(book) => setEditing({ kind: "log", book })}
-          />
-        )}
-        {tab === "mantra" && (
-          <MantraPanel
-            view={view.mantra}
-            onBegin={() => {
-              primeAudio();
-              setEditing({ kind: "mantra" });
-            }}
-            onCustomize={() => setCustomizingMantra(true)}
-            onUndo={async () => {
-              await undoMantra();
-              toast.success("Today is open again.");
-            }}
-          />
-        )}
-      </section>
+      ) : (
+        <section id={`mind-${tab}`} role="tabpanel" aria-label={LABELS[tab]}>
+          {isViewingOffDay && (
+            <OffDayBanner
+              practiceLabel={LABELS[tab]}
+              scheduleLabel={view.scheduleLabels[tab]}
+              settingsHash="mind"
+              hasActiveTabs={activeTabs.length > 0}
+              onBackToToday={() => switchTab(activeTabs[0] ?? null)}
+            />
+          )}
+          {tab === "wishes" && (
+            <WishesPanel
+              active={active}
+              settled={settled}
+              tending={view.wishTending}
+              rehearsedToday={view.rehearsedToday}
+              onNew={() => setEditing({ kind: "wish", card: null })}
+              onOpen={(card) => setEditing({ kind: "wish", card })}
+              onRehearse={(card) => setEditing({ kind: "rehearse", card })}
+            />
+          )}
+          {tab === "disputations" && (
+            <DisputationsPanel
+              entries={disputations}
+              tending={view.disputationTending}
+              onNew={() => setEditing({ kind: "disputation", card: null })}
+              onOpen={(card) => setEditing({ kind: "disputation", card })}
+              onRevisit={(card) => setEditing({ kind: "revisit", card })}
+            />
+          )}
+          {tab === "braindump" && (
+            <BrainDumpPanel
+              view={view.braindump}
+              onBegin={(dump, minutes) =>
+                setEditing({ kind: "dump", dump, minutes, tending: view.braindump.tending })
+              }
+              onPaper={(dump) => setEditing({ kind: "dump-paper", dump })}
+              onOpen={(row) => setEditing({ kind: "dump-read", row })}
+            />
+          )}
+          {tab === "meditate" && (
+            <MeditatePanel
+              view={view.meditation}
+              onBegin={(choice) => {
+                // The tap that begins is the gesture browsers want before sound.
+                primeAudio();
+                setEditing({ kind: "meditation", choice, tending: view.meditation.tending });
+              }}
+            />
+          )}
+          {tab === "reading" && (
+            <ReadingPanel
+              view={view.reading}
+              onAdd={() => setEditing({ kind: "book" })}
+              onLog={(book) => setEditing({ kind: "log", book })}
+            />
+          )}
+          {tab === "mantra" && (
+            <MantraPanel
+              view={view.mantra}
+              onBegin={() => {
+                primeAudio();
+                setEditing({ kind: "mantra" });
+              }}
+              onCustomize={() => setCustomizingMantra(true)}
+              onUndo={async () => {
+                await undoMantra();
+                toast.success("Today is open again.");
+              }}
+            />
+          )}
+        </section>
+      )}
 
       {editing?.kind === "wish" && (
         <WoopRitual

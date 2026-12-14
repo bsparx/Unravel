@@ -113,11 +113,14 @@ import {
   WEEKDAYS_MON_FIRST,
   choiceToSchedule,
   describeSchedule,
+  encodeExercisesAnchor,
+  exercisesSchedule,
   isScheduledOn,
   isScheduledOnISO,
   nextScheduledDays,
   normalizeSchedule,
   practiceSchedule,
+  resolveDayTabs,
   schedulePredicate,
   scheduleToChoice,
   weekdaysSchedule,
@@ -231,7 +234,11 @@ import {
   parseMissedNotes,
   trackableItemHref,
 } from "@/lib/ending-summary";
-import { ENDING_SUMMARY_ITEM_ID, HEART_PRACTICE_LABELS } from "@/lib/stats-summary";
+import {
+  ENDING_SUMMARY_ITEM_ID,
+  HEART_PRACTICE_LABELS,
+  partitionDayItems,
+} from "@/lib/stats-summary";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
 import { reminderSchema, subscriptionSchema } from "@/lib/validation";
@@ -5711,6 +5718,90 @@ check("settings accepts schedule choices and rejects a dayless weekday pick", ()
       mindMeditationSchedule: "not json",
     }).success,
     false,
+  );
+});
+
+check("resolveDayTabs separates active today from off-day practices and honors deep links", () => {
+  const enabled = ["braindump", "meditate", "reading", "wishes"] as const;
+  const activeSet = new Set(["meditate", "wishes"]);
+  const bare = resolveDayTabs(enabled, (tab) => activeSet.has(tab), undefined);
+  assert.deepEqual(bare.activeTabs, ["meditate", "wishes"]);
+  assert.deepEqual(bare.offDayTabs, ["braindump", "reading"]);
+  assert.equal(bare.initialTab, "meditate");
+
+  // Direct link to an enabled off-day tab is honored (e.g. book back-link).
+  const deep = resolveDayTabs(enabled, (tab) => activeSet.has(tab), "reading");
+  assert.equal(deep.initialTab, "reading");
+
+  // Unknown or disabled tab falls back to first active tab.
+  const unknown = resolveDayTabs(enabled, (tab) => activeSet.has(tab), "mantra");
+  assert.equal(unknown.initialTab, "meditate");
+
+  // Full rest day: bare URL lands on null (rest-day view), deep link still opens.
+  const rest = resolveDayTabs(enabled, () => false, undefined);
+  assert.deepEqual(rest.activeTabs, []);
+  assert.deepEqual(rest.offDayTabs, ["braindump", "meditate", "reading", "wishes"]);
+  assert.equal(rest.initialTab, null);
+  const restDeep = resolveDayTabs(enabled, () => false, "braindump");
+  assert.equal(restDeep.initialTab, "braindump");
+});
+
+check("partitionDayItems hides inactive Mind, Heart, and Habit items while preserving active and bonus", () => {
+  const items = [
+    { id: "mind:braindump", group: "mind" as const, title: "Brain dump", scheduleLabel: "Mon, Wed" },
+    { id: "mind:meditate", group: "mind" as const, title: "Meditation", scheduleLabel: "Every other day" },
+    { id: "mind:reading", group: "mind" as const, title: "Reading", scheduleLabel: "Sun" },
+    { id: "mind:wishes", group: "mind" as const, title: "WOOP", scheduleLabel: "Tue" },
+  ];
+  const dayItems = {
+    "mind:braindump": { itemId: "mind:braindump", status: "done" as const },
+    "mind:meditate": { itemId: "mind:meditate", status: "open" as const },
+    "mind:reading": { itemId: "mind:reading", status: "bonus" as const },
+    "mind:wishes": { itemId: "mind:wishes", status: "inactive" as const },
+  };
+  const partitioned = partitionDayItems(items, dayItems);
+  assert.deepEqual(
+    partitioned.active.map((i) => i.id),
+    ["mind:braindump", "mind:meditate"],
+  );
+  assert.deepEqual(
+    partitioned.bonus.map((i) => i.id),
+    ["mind:reading"],
+  );
+  assert.deepEqual(
+    partitioned.inactive.map((i) => i.id),
+    ["mind:wishes"],
+  );
+});
+
+check("exercises alternating anchor stays pinned across days rather than shifting with today", () => {
+  const anchorToday = encodeExercisesAnchor("2026-12-14", 0);
+  const schedule = exercisesSchedule(
+    { bodyExercisesScheduleMode: "alternating", bodyExercisesScheduleStartOffset: anchorToday },
+    [1, 3, 5],
+  );
+  assert.equal(schedule.mode, "alternating");
+  assert.equal(isScheduledOnISO(schedule, "2026-12-14"), true);
+  assert.equal(isScheduledOnISO(schedule, "2026-12-15"), false);
+  assert.equal(isScheduledOnISO(schedule, "2026-12-16"), true);
+
+  const anchorTomorrow = encodeExercisesAnchor("2026-12-14", 1);
+  const tomorrowSchedule = exercisesSchedule(
+    { bodyExercisesScheduleMode: "alternating", bodyExercisesScheduleStartOffset: anchorTomorrow },
+    [1, 3, 5],
+  );
+  assert.equal(isScheduledOnISO(tomorrowSchedule, "2026-12-14"), false);
+  assert.equal(isScheduledOnISO(tomorrowSchedule, "2026-12-15"), true);
+  assert.equal(isScheduledOnISO(tomorrowSchedule, "2026-12-16"), false);
+
+  // Legacy 0/1 stored offsets still alternate reliably across consecutive days.
+  const legacy = exercisesSchedule(
+    { bodyExercisesScheduleMode: "alternating", bodyExercisesScheduleStartOffset: 0 },
+    [],
+  );
+  assert.notEqual(
+    isScheduledOnISO(legacy, "2026-12-14"),
+    isScheduledOnISO(legacy, "2026-12-15"),
   );
 });
 

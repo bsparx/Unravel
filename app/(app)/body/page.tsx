@@ -8,9 +8,14 @@ import { requireUser } from "@/lib/auth";
 import { bodyEnabled, getFasting } from "@/lib/body-data";
 import { enabledBodyTabs, type BodyEnabled, type BodyTab } from "@/lib/body-tabs";
 import { prisma } from "@/lib/db";
-import { addDays, parseLocalDate, toISODate, todayLocal } from "@/lib/dates";
+import { toISODate, todayLocal } from "@/lib/dates";
 import type { User } from "@/lib/generated/prisma/client";
-import { weekdaysSchedule } from "@/lib/practice-schedule";
+import {
+  describeSchedule,
+  exercisesSchedule as resolveExercisesSchedule,
+  resolveDayTabs,
+  schedulePredicate,
+} from "@/lib/practice-schedule";
 import { historySince, scheduledByWeekdays, tend } from "@/lib/tending";
 
 import { BodyBoard } from "./_components/body-board";
@@ -36,9 +41,38 @@ export default async function BodyPage({ searchParams }: PageProps<"/body">) {
   ]);
   const raw = Array.isArray(params.tab) ? params.tab[0] : params.tab;
 
-  const tabs = enabledBodyTabs(enabled);
-  // A tab that's switched off (or never existed) lands on the first one on.
-  const tab: BodyTab | undefined = tabs.find((value) => value === raw) ?? tabs[0];
+  const enabledTabs = enabledBodyTabs(enabled);
+  const exercisesActiveToday = exercises
+    ? exercises.tending.todayScheduled ||
+      (user.bodyExercisesScheduleMode !== "alternating" && exercises.routineId === null)
+    : false;
+  const fastingActiveToday = fasting
+    ? fasting.tending.todayScheduled || Boolean(fasting.open)
+    : false;
+  const scheduledToday: Record<BodyTab, boolean> = {
+    exercises: exercisesActiveToday,
+    fasting: fastingActiveToday,
+  };
+  const { activeTabs, offDayTabs, initialTab } = resolveDayTabs(
+    enabledTabs,
+    (tab) => scheduledToday[tab],
+    raw,
+  );
+
+  const exercisesLabel = exercises
+    ? exercises.routineId === null && user.bodyExercisesScheduleMode !== "alternating"
+      ? "Routine days"
+      : describeSchedule(resolveExercisesSchedule(user, exercises.daysOfWeek))
+    : "Routine days";
+  const scheduleLabels: Record<BodyTab, string> = {
+    exercises: exercisesLabel,
+    fasting: fasting?.scheduleLabel ?? "Every day",
+  };
+
+  const activeEnabled: BodyEnabled = {
+    exercises: activeTabs.includes("exercises"),
+    fasting: activeTabs.includes("fasting"),
+  };
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8 md:py-12">
@@ -46,11 +80,20 @@ export default async function BodyPage({ searchParams }: PageProps<"/body">) {
         <h1 className="text-display">
           Body <InfoTip term="body" className="ml-1" />
         </h1>
-        {tab && <p className="text-muted-foreground mt-2 max-w-prose text-body">{intro(enabled)}</p>}
+        {enabledTabs.length > 0 && activeTabs.length > 0 && (
+          <p className="text-muted-foreground mt-2 max-w-prose text-body">{intro(activeEnabled)}</p>
+        )}
       </header>
 
-      {tab ? (
-        <BodyBoard initialTab={tab} tabs={tabs} exercises={exercises} fasting={fasting} />
+      {enabledTabs.length > 0 ? (
+        <BodyBoard
+          initialTab={initialTab}
+          activeTabs={activeTabs}
+          offDayTabs={offDayTabs}
+          scheduleLabels={scheduleLabels}
+          exercises={exercises}
+          fasting={fasting}
+        />
       ) : (
         <div className="border-border mx-auto max-w-md rounded-2xl border border-dashed px-6 py-14 text-center">
           <p className="font-display text-2xl">Body is switched off</p>
@@ -112,25 +155,11 @@ async function loadExercises(user: User): Promise<ExercisesData> {
 
   const daysOfWeek = routine?.daysOfWeek ?? [];
   // Exercises schedules by its routine's training days — unless Settings put
-  // it on an every-other-day run, anchored on today + the chosen start.
-  const exercisesSchedule =
-    user.bodyExercisesScheduleMode === "alternating"
-      ? {
-          mode: "alternating" as const,
-          anchor: toISODate(
-            addDays(today, user.bodyExercisesScheduleStartOffset ?? 0),
-          ),
-        }
-      : weekdaysSchedule(daysOfWeek);
+  // it on an every-other-day run anchored on a fixed epoch day.
+  const schedule = resolveExercisesSchedule(user, daysOfWeek);
   const isScheduled =
-    exercisesSchedule.mode === "alternating"
-      ? (_date: Date, dateISO: string) => {
-          const anchor = parseLocalDate(exercisesSchedule.anchor);
-          const day = parseLocalDate(dateISO);
-          if (!anchor || !day) return true;
-          const offset = Math.round((day.getTime() - anchor.getTime()) / 86_400_000);
-          return ((offset % 2) + 2) % 2 === 0;
-        }
+    schedule.mode === "alternating"
+      ? schedulePredicate(schedule)
       : daysOfWeek.length > 0
         ? scheduledByWeekdays(daysOfWeek)
         : () => false;

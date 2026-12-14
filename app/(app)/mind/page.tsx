@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { getMind, type MindEnabled } from "@/lib/mind-data";
 import { MIND_TABS, type MindTab } from "@/lib/mind-tabs";
+import { resolveDayTabs } from "@/lib/practice-schedule";
 
 import { MindBoard } from "./_components/mind-board";
 
@@ -32,9 +33,30 @@ export default async function MindPage({ searchParams }: PageProps<"/mind">) {
   // Gratitude and du'a live on Heart now; an old link follows them there.
   if (raw === "gratitude" || raw === "dua") redirect(`/heart?tab=${raw}`);
 
-  const tabs = MIND_TABS.filter((tab) => view.enabled[tab]);
-  // A tab that's been switched off (or never existed) lands on the first one on.
-  const tab: MindTab | undefined = tabs.find((value) => value === raw) ?? tabs[0];
+  const enabledTabs = MIND_TABS.filter((tab) => view.enabled[tab]);
+  const scheduledToday: Record<MindTab, boolean> = {
+    braindump: view.braindump.tending.todayScheduled,
+    meditate: view.meditation.tending.todayScheduled,
+    reading: view.reading.tending.todayScheduled,
+    wishes: view.wishTending.todayScheduled,
+    disputations: view.disputationTending.todayScheduled,
+    mantra: view.mantra.tending.todayScheduled,
+  };
+  const { activeTabs, offDayTabs, initialTab } = resolveDayTabs(
+    enabledTabs,
+    (tab) => scheduledToday[tab],
+    raw,
+  );
+
+  // Describe only the practices scheduled today when any are active.
+  const activeEnabled: MindEnabled = {
+    braindump: activeTabs.includes("braindump"),
+    meditate: activeTabs.includes("meditate"),
+    reading: activeTabs.includes("reading"),
+    wishes: activeTabs.includes("wishes"),
+    disputations: activeTabs.includes("disputations"),
+    mantra: activeTabs.includes("mantra"),
+  };
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-8 md:py-12">
@@ -42,13 +64,18 @@ export default async function MindPage({ searchParams }: PageProps<"/mind">) {
         <h1 className="text-display">
           Mind <InfoTip term="mind" className="ml-1" />
         </h1>
-        {tab && (
-          <p className="text-muted-foreground mt-2 max-w-prose text-body">{intro(view.enabled)}</p>
+        {enabledTabs.length > 0 && activeTabs.length > 0 && (
+          <p className="text-muted-foreground mt-2 max-w-prose text-body">{intro(activeEnabled)}</p>
         )}
       </header>
 
-      {tab ? (
-        <MindBoard initialTab={tab} view={view} />
+      {enabledTabs.length > 0 ? (
+        <MindBoard
+          initialTab={initialTab}
+          activeTabs={activeTabs}
+          offDayTabs={offDayTabs}
+          view={view}
+        />
       ) : (
         <div className="border-border mx-auto max-w-md rounded-2xl border border-dashed px-6 py-14 text-center">
           <p className="font-display text-2xl">Mind is switched off</p>

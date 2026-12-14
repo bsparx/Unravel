@@ -20,7 +20,7 @@ import {
   type FastWindow,
   type IslamicDay,
 } from "@/lib/fasting";
-import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
+import { describeSchedule, practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
 import { getUserTimings } from "@/lib/prayers";
 import { historySince, scheduledByWeekdays, tend, type Tending } from "@/lib/tending";
 
@@ -93,6 +93,9 @@ export type FastingView = {
   protocol: FastProtocolId;
   /** Scheduled fasting weekdays (0 = Sunday .. 6 = Saturday). */
   daysOfWeek: number[];
+  /** Schedule mode ("weekdays" or "alternating") and readable label. */
+  scheduleMode: "weekdays" | "alternating";
+  scheduleLabel: string;
   /** Whether the Olive Orchard scene is switched on in Settings. */
   sceneEnabled: boolean;
   /** The orchard: +1 on fasted days, -1 on missed scheduled days, 0 on off-days. */
@@ -223,6 +226,8 @@ export async function getFasting(user: User, now: Date = new Date()): Promise<Fa
     window,
     protocol: protocolOf(window),
     daysOfWeek,
+    scheduleMode: schedule.mode,
+    scheduleLabel: describeSchedule(schedule),
     sceneEnabled: user.bodyFastingSceneEnabled,
     tending,
     dayNotes,

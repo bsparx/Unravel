@@ -2,7 +2,12 @@ import { requireUser } from "@/lib/auth";
 import { supportedTimeZones, toISODate, todayLocal } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { normalizeFastDays, normalizeWindow } from "@/lib/fasting";
-import { practiceSchedule, scheduleToChoice } from "@/lib/practice-schedule";
+import {
+  exercisesSchedule,
+  isScheduledOn,
+  practiceSchedule,
+  scheduleToChoice,
+} from "@/lib/practice-schedule";
 import { clampCount, templateOrDefault } from "@/lib/practices";
 import { normalizeStatsWindowDays } from "@/lib/stats-summary";
 
@@ -46,7 +51,14 @@ export default async function SettingsPage() {
   const window = normalizeWindow(user.fastEatStart, user.fastEatEnd);
   // Each practice's schedule as the picker's opening choice, anchored on the
   // user's own today so an alternating run shows the parity it really has.
-  const todayISO = toISODate(todayLocal(user.timezone));
+  const today = todayLocal(user.timezone);
+  const todayISO = toISODate(today);
+  const exercisesStartOffset: 0 | 1 =
+    user.bodyExercisesScheduleMode === "alternating"
+      ? isScheduledOn(exercisesSchedule(user, []), today)
+        ? 0
+        : 1
+      : 0;
   const scheduleChoice = (practice: Parameters<typeof practiceSchedule>[1]) => {
     const schedule = practiceSchedule(user, practice);
     return { schedule, choice: scheduleToChoice(schedule, todayISO) };
@@ -120,7 +132,7 @@ export default async function SettingsPage() {
           recitationSchedule: scheduleChoice("recitation"),
           fastingSchedule: scheduleChoice("fasting"),
           exercisesScheduleMode: user.bodyExercisesScheduleMode as "weekdays" | "alternating",
-          exercisesScheduleStartOffset: (user.bodyExercisesScheduleStartOffset as 0 | 1) ?? 0,
+          exercisesScheduleStartOffset: exercisesStartOffset,
         }}
       />
 

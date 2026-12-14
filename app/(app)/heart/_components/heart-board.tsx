@@ -10,9 +10,16 @@ import { primeAudio } from "@/components/meditation/sound";
 import { PracticeRitual } from "@/components/practice-ritual";
 import type { TemplateChoice } from "@/components/practice-template-picker";
 import { RecitationSession } from "@/components/recitation-session";
-import { SectionTabs, useUrlTab, type TabDot } from "@/components/section-tabs";
+import {
+  OffDayBanner,
+  OffDayTabsMenu,
+  RestDayCard,
+  SectionTabs,
+  useUrlTab,
+  type TabDot,
+} from "@/components/section-tabs";
 import type { CustomRecitationRow, HeartView } from "@/lib/heart-data";
-import { HEART_TABS, type HeartTab } from "@/lib/heart-tabs";
+import type { HeartTab } from "@/lib/heart-tabs";
 import { findTemplate, itemsToAnswers, templateOrDefault, type PracticeKind } from "@/lib/practices";
 import type { SetItem } from "@/lib/recitations";
 
@@ -51,6 +58,13 @@ const DOT: Record<HeartTab, TabDot> = {
   recitation: { colour: "bg-[var(--oasis-water)]", done: "Today's set is recited", not: "Not recited yet today", srDone: "(recited today)", srNot: "(not recited today)" },
 };
 
+const DOT_COLOURS: Record<HeartTab, string> = {
+  prayer: DOT.prayer.colour,
+  gratitude: DOT.gratitude.colour,
+  dua: DOT.dua.colour,
+  recitation: DOT.recitation.colour,
+};
+
 function isStaleActionError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err ?? "");
   return /Failed to find Server Action|Server action not found/i.test(msg);
@@ -62,10 +76,19 @@ function isStaleActionError(err: unknown): boolean {
  * lights up with them; the two pages and their rituals are exactly as they
  * were on Mind; recitation brings its reader, its set and the oasis.
  */
-export function HeartBoard({ initialTab, view }: { initialTab: HeartTab; view: HeartView }) {
+export function HeartBoard({
+  initialTab,
+  activeTabs,
+  offDayTabs,
+  view,
+}: {
+  initialTab: HeartTab | null;
+  activeTabs: HeartTab[];
+  offDayTabs: HeartTab[];
+  view: HeartView;
+}) {
   const router = useRouter();
-  const tabs = HEART_TABS.filter((tab) => view.enabled[tab]);
-  const [tab, switchTab] = useUrlTab<HeartTab>(initialTab, tabs);
+  const [tab, switchTab] = useUrlTab<HeartTab>(initialTab, activeTabs);
   const [editing, setEditing] = useState<Editing>(null);
   // Customize is its own flag so write-your-own can open over it.
   const [customizing, setCustomizing] = useState(false);
@@ -183,51 +206,85 @@ export function HeartBoard({ initialTab, view }: { initialTab: HeartTab; view: H
     }
   };
 
+  const isViewingOffDay = tab !== null && offDayTabs.includes(tab);
+
   return (
     <div>
-      <div className="mb-8">
-        <SectionTabs
-          label="Heart sections"
-          idPrefix="heart"
-          tabs={tabs}
-          value={tab}
-          onChange={switchTab}
-          labels={LABELS}
-          dots={DOT}
-          doneToday={doneToday}
-        />
-      </div>
+      {(activeTabs.length > 0 || isViewingOffDay) && (
+        <div className="mb-8 flex flex-wrap items-center gap-3">
+          <SectionTabs
+            label="Heart sections"
+            idPrefix="heart"
+            tabs={activeTabs}
+            value={tab}
+            onChange={switchTab}
+            labels={LABELS}
+            dots={DOT}
+            doneToday={doneToday}
+          />
+          <OffDayTabsMenu
+            offDayTabs={offDayTabs}
+            value={tab}
+            onSelect={switchTab}
+            labels={LABELS}
+            scheduleLabels={view.scheduleLabels}
+            doneToday={doneToday}
+            dotColours={DOT_COLOURS}
+          />
+        </div>
+      )}
 
-      <section id={`heart-${tab}`} role="tabpanel" aria-label={LABELS[tab]}>
-        {tab === "prayer" && <PrayerPanel view={view.prayer} />}
-        {(tab === "gratitude" || tab === "dua") && (
-          <PracticePanel
-            // Keyed by tab only: keying by template remounted the panel on
-            // every stepper click and shut the picker under your finger.
-            key={tab}
-            kind={tab}
-            view={view[tab]}
-            choice={activeChoiceFor(tab)}
-            onChoiceChange={(next) => setChoiceFor(tab, next)}
-            onWrite={(mode) => setEditing({ kind: "practice", practice: tab, mode })}
-          />
-        )}
-        {tab === "recitation" && (
-          <RecitationPanel
-            view={view.recitation}
-            onBegin={(at, again = false) => {
-              // The tap that begins is the gesture browsers want before sound.
-              primeAudio();
-              setEditing({ kind: "recite", at, again });
-            }}
-            onCustomize={() => setCustomizing(true)}
-            onUndo={async () => {
-              await undoRecitation();
-              toast.success("Today is open again.");
-            }}
-          />
-        )}
-      </section>
+      {tab === null ? (
+        <RestDayCard
+          sectionName="Heart"
+          settingsHash="heart"
+          offDayTabs={offDayTabs}
+          labels={LABELS}
+          scheduleLabels={view.scheduleLabels}
+          doneToday={doneToday}
+          onOpenTab={switchTab}
+        />
+      ) : (
+        <section id={`heart-${tab}`} role="tabpanel" aria-label={LABELS[tab]}>
+          {isViewingOffDay && (
+            <OffDayBanner
+              practiceLabel={LABELS[tab]}
+              scheduleLabel={view.scheduleLabels[tab]}
+              settingsHash="heart"
+              hasActiveTabs={activeTabs.length > 0}
+              onBackToToday={() => switchTab(activeTabs[0] ?? null)}
+            />
+          )}
+          {tab === "prayer" && <PrayerPanel view={view.prayer} />}
+          {(tab === "gratitude" || tab === "dua") && (
+            <PracticePanel
+              // Keyed by tab only: keying by template remounted the panel on
+              // every stepper click and shut the picker under your finger.
+              key={tab}
+              kind={tab}
+              view={view[tab]}
+              choice={activeChoiceFor(tab)}
+              onChoiceChange={(next) => setChoiceFor(tab, next)}
+              onWrite={(mode) => setEditing({ kind: "practice", practice: tab, mode })}
+            />
+          )}
+          {tab === "recitation" && (
+            <RecitationPanel
+              view={view.recitation}
+              onBegin={(at, again = false) => {
+                // The tap that begins is the gesture browsers want before sound.
+                primeAudio();
+                setEditing({ kind: "recite", at, again });
+              }}
+              onCustomize={() => setCustomizing(true)}
+              onUndo={async () => {
+                await undoRecitation();
+                toast.success("Today is open again.");
+              }}
+            />
+          )}
+        </section>
+      )}
 
       {editing?.kind === "practice" &&
         (() => {

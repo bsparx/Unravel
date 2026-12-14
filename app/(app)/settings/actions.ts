@@ -8,6 +8,7 @@ import { isValidTimeZone, toISODate, todayLocal } from "@/lib/dates";
 import {
   PRACTICE_SCHEDULE_COLUMNS,
   choiceToSchedule,
+  encodeExercisesAnchor,
   type JsonSchedulablePractice,
   type ScheduleChoice,
 } from "@/lib/practice-schedule";
@@ -145,20 +146,29 @@ export async function updateSettings(
       scheduleData[PRACTICE_SCHEDULE_COLUMNS[practice]] = choiceToSchedule(choice, todayISO);
     }
   }
-  // Fasting keeps its weekdays in fastDaysOfWeek; this save writes the mode
-  // beside them, and in alternating mode the anchor instead. Without a
-  // choice the mode is untouched too (the form always sends one when fasting
-  // is on, and carries the opening choice when it's off).
+  // Fasting keeps its weekdays in fastDaysOfWeek; this save writes both the
+  // mode and the picked weekdays when in weekdays mode, and in alternating
+  // mode the anchor instead. Without a choice the mode is untouched too (the
+  // form always sends one when fasting is on, and carries the opening choice
+  // when it's off).
   const fastSchedule = fastChoice ? choiceToSchedule(fastChoice, todayISO) : null;
   const fastData: Record<string, unknown> = {};
   if (fastSchedule) {
     fastData.fastScheduleMode = fastSchedule.mode;
-    fastData.fastAlternatingAnchor =
-      fastSchedule.mode === "alternating" ? fastSchedule.anchor : null;
+    if (fastSchedule.mode === "alternating") {
+      fastData.fastAlternatingAnchor = fastSchedule.anchor;
+    } else {
+      fastData.fastAlternatingAnchor = null;
+      fastData.fastDaysOfWeek = fastSchedule.daysOfWeek;
+    }
   }
-  // Exercises: same split — weekdays live in the routine, never here. The
-  // mode and start offset are plain columns; /body turns them into a
-  // schedule against the routine's days.
+  // Exercises: weekdays live in the routine; in alternating mode we store the
+  // anchor as a fixed epoch day in bodyExercisesScheduleStartOffset so parity
+  // stays anchored across days rather than sliding with "today".
+  const exercisesStartValue =
+    input.bodyExercisesScheduleMode === "alternating"
+      ? encodeExercisesAnchor(todayISO, input.bodyExercisesScheduleStartOffset)
+      : 0;
 
   await prisma.user.update({
     where: { id: user.id },
@@ -201,7 +211,7 @@ export async function updateSettings(
       fastEatEnd: input.fastEatEnd,
       fastDaysOfWeek: input.fastDaysOfWeek,
       bodyExercisesScheduleMode: input.bodyExercisesScheduleMode,
-      bodyExercisesScheduleStartOffset: input.bodyExercisesScheduleStartOffset,
+      bodyExercisesScheduleStartOffset: exercisesStartValue,
       ...scheduleData,
       ...fastData,
     },

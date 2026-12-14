@@ -258,3 +258,70 @@ export function weekdaysSchedule(daysOfWeek: readonly number[]): PracticeSchedul
   const days = [...new Set(daysOfWeek.filter(isWeekday))].sort((a, b) => a - b);
   return { mode: "weekdays", daysOfWeek: days };
 }
+
+/** Epoch-day threshold separating a pinned alternating anchor day (e.g. ~20800
+ *  for 2026) from legacy 0/1 parity offsets stored in `bodyExercisesScheduleStartOffset`. */
+const EPOCH_DAY_THRESHOLD = 10_000;
+const DAY_MS = 86_400_000;
+
+/**
+ * Encode an alternating start choice (0 = today, 1 = tomorrow) as a fixed
+ * epoch-day integer so it stays anchored in `User.bodyExercisesScheduleStartOffset`
+ * instead of sliding forward every day.
+ */
+export function encodeExercisesAnchor(todayISO: string, startOffset: number): number {
+  const today = parseLocalDate(todayISO) ?? new Date(`${todayISO}T00:00:00.000Z`);
+  const anchor = addDays(today, startOffset === 1 ? 1 : 0);
+  return Math.round(anchor.getTime() / DAY_MS);
+}
+
+/**
+ * Exercises' schedule from the `User` columns and the routine's training days.
+ * In `alternating` mode, a stored epoch day (>= 10_000) anchors the exact date;
+ * legacy 0/1 values pin to 1970-01-01 / 1970-01-02 so parity stays stable
+ * across days rather than drifting.
+ */
+export function exercisesSchedule(
+  user: Pick<User, "bodyExercisesScheduleMode" | "bodyExercisesScheduleStartOffset">,
+  routineDaysOfWeek: readonly number[],
+): PracticeSchedule {
+  if (user.bodyExercisesScheduleMode === "alternating") {
+    const raw = user.bodyExercisesScheduleStartOffset ?? 0;
+    const epochDay = raw >= EPOCH_DAY_THRESHOLD ? raw : ((raw % 2) + 2) % 2;
+    return {
+      mode: "alternating",
+      anchor: toISODate(new Date(epochDay * DAY_MS)),
+    };
+  }
+  return weekdaysSchedule(routineDaysOfWeek);
+}
+
+/**
+ * Split a section's enabled tabs into those scheduled today and those on a
+ * break today, and pick which tab to open given an optional `?tab=` param.
+ *
+ * A direct link to an enabled off-day tab (e.g. a book back-link to
+ * `/mind?tab=reading` or a Frog link) is honoured so navigation never breaks;
+ * visiting the bare page always lands on the first tab scheduled today (or
+ * `null` when every enabled practice is on a rest day).
+ */
+export function resolveDayTabs<T extends string>(
+  enabledTabs: readonly T[],
+  isActiveToday: (tab: T) => boolean,
+  requested?: string,
+): {
+  activeTabs: T[];
+  offDayTabs: T[];
+  initialTab: T | null;
+} {
+  const activeTabs: T[] = [];
+  const offDayTabs: T[] = [];
+  for (const tab of enabledTabs) {
+    if (isActiveToday(tab)) activeTabs.push(tab);
+    else offDayTabs.push(tab);
+  }
+  const matched =
+    requested && enabledTabs.includes(requested as T) ? (requested as T) : null;
+  const initialTab = matched ?? activeTabs[0] ?? null;
+  return { activeTabs, offDayTabs, initialTab };
+}

@@ -877,9 +877,17 @@ function ItemSelectorPopover({
                             >
                               {checked && <Check className="size-3 stroke-[2.5]" />}
                             </span>
-                            <span className="truncate text-label font-medium">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-label font-medium">
                               {item.title}
                             </span>
+                            {item.group !== "habit" &&
+                              item.scheduleLabel !== "Every day" && (
+                                <span className="block truncate text-micro text-muted-foreground">
+                                  {item.scheduleLabel}
+                                </span>
+                              )}
+                          </span>
                           </span>
                           {item.timeHint ? (
                             <span className="shrink-0 font-mono text-micro text-muted-foreground tabular-nums">

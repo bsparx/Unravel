@@ -133,7 +133,7 @@ export function SettingsForm({
     eatStart: values.fastEatStart,
     eatEnd: values.fastEatEnd,
   });
-  const [fastDays] = useState<number[]>(values.fastDaysOfWeek);
+  const [fastDays, setFastDays] = useState<number[]>(values.fastDaysOfWeek);
 
   // Schedule pickers keep their choice in state and mirror it into a hidden
   // field the action reads; untouched, the field carries the opening choice,
@@ -148,9 +148,12 @@ export function SettingsForm({
         value={schedule}
         todayISO={values.todayISO}
         label={name}
-        onChange={(choice) =>
-          setScheduleChoices((prev) => ({ ...prev, [name]: choice }))
-        }
+        onChange={(choice) => {
+          setScheduleChoices((prev) => ({ ...prev, [name]: choice }));
+          if (name === "fastSchedule" && choice.mode === "weekdays" && choice.daysOfWeek.length > 0) {
+            setFastDays(choice.daysOfWeek);
+          }
+        }}
       />
       <input
         type="hidden"
@@ -169,13 +172,13 @@ export function SettingsForm({
     values.exercisesScheduleStartOffset,
   );
 
-  const [mindBrainDumpOn] = useState(values.mindBrainDumpEnabled);
-  const [mindMeditationOn] = useState(values.mindMeditationEnabled);
-  const [mindReadingOn] = useState(values.mindReadingEnabled);
-  const [mindWoopOn] = useState(values.mindWoopEnabled);
-  const [mindDisputationOn] = useState(values.mindDisputationEnabled);
-  const [mindMantraOn] = useState(values.mindMantraEnabled);
-  const [recitationOn] = useState(values.heartRecitationEnabled);
+  const [mindBrainDumpOn, setMindBrainDumpOn] = useState(values.mindBrainDumpEnabled);
+  const [mindMeditationOn, setMindMeditationOn] = useState(values.mindMeditationEnabled);
+  const [mindReadingOn, setMindReadingOn] = useState(values.mindReadingEnabled);
+  const [mindWoopOn, setMindWoopOn] = useState(values.mindWoopEnabled);
+  const [mindDisputationOn, setMindDisputationOn] = useState(values.mindDisputationEnabled);
+  const [mindMantraOn, setMindMantraOn] = useState(values.mindMantraEnabled);
+  const [recitationOn, setRecitationOn] = useState(values.heartRecitationEnabled);
 
   const error = (field: string) =>
     state.status === "error" ? state.fieldErrors?.[field] : undefined;
@@ -344,7 +347,8 @@ export function SettingsForm({
                 id="mindBrainDumpEnabled"
                 label="Brain dump"
                 hint="A few minutes writing out whatever is in your head, unfiltered. Circle what's actionable and it goes on your task list; the rest folds away. Done on paper counts too."
-                defaultChecked={values.mindBrainDumpEnabled}
+                checked={mindBrainDumpOn}
+                onCheckedChange={setMindBrainDumpOn}
                 extra={<ResearchLink guide="braindump" />}
               />
               <ScheduleBlock
@@ -362,7 +366,8 @@ export function SettingsForm({
                 id="mindMeditationEnabled"
                 label="Meditation"
                 hint="Breathing (box, 4-7-8 and more), dhikr, body scan and stillness, from easy to hard, on a full-screen timer. Each day you sit keeps a moonlit garden."
-                defaultChecked={values.mindMeditationEnabled}
+                checked={mindMeditationOn}
+                onCheckedChange={setMindMeditationOn}
                 extra={<ResearchLink guide="meditate" />}
               />
               <ScheduleBlock
@@ -380,7 +385,8 @@ export function SettingsForm({
                 id="mindReadingEnabled"
                 label="Reading"
                 hint="The books you're reading on a shelf. Log where you started and stopped, and what stayed with you; each book gathers its own notes."
-                defaultChecked={values.mindReadingEnabled}
+                checked={mindReadingOn}
+                onCheckedChange={setMindReadingOn}
               />
               <ScheduleBlock
                 label="Reading schedule"
@@ -397,7 +403,8 @@ export function SettingsForm({
                 id="mindWoopEnabled"
                 label="Wishes (WOOP)"
                 hint="Wish, Outcome, Obstacle, Plan. For something you want and the thing in you that gets in the way."
-                defaultChecked={values.mindWoopEnabled}
+                checked={mindWoopOn}
+                onCheckedChange={setMindWoopOn}
                 extra={<ResearchLink guide="wishes" />}
               />
               <ScheduleBlock
@@ -415,7 +422,8 @@ export function SettingsForm({
                 id="mindDisputationEnabled"
                 label="Disputations (ABCDE)"
                 hint="For a gloomy thought after a setback: write it down and argue back."
-                defaultChecked={values.mindDisputationEnabled}
+                checked={mindDisputationOn}
+                onCheckedChange={setMindDisputationOn}
                 extra={<ResearchLink guide="disputations" />}
               />
               <ScheduleBlock
@@ -433,7 +441,8 @@ export function SettingsForm({
                 id="mindMantraEnabled"
                 label="Mantra"
                 hint="Up to five grounding sentences you choose beforehand and type out slowly. Opens quietly once when you open the app and haven't done them yet."
-                defaultChecked={values.mindMantraEnabled}
+                checked={mindMantraOn}
+                onCheckedChange={setMindMantraOn}
               />
               <ScheduleBlock
                 label="Mantra schedule"
@@ -560,7 +569,8 @@ export function SettingsForm({
                 id="heartRecitationEnabled"
                 label="Daily recitation"
                 hint="A set you choose of Quran, remembrance and Prophetic du'as (the three Quls, Ayat al-Kursi, the end of al-Baqarah, Sahih supplications and more) in Arabic with transliteration and translation, said with a counter. Each day you finish it keeps an oasis."
-                defaultChecked={values.heartRecitationEnabled}
+                checked={recitationOn}
+                onCheckedChange={setRecitationOn}
               />
               <ScheduleBlock
                 label="Daily recitation schedule"

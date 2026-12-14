@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { getHeart } from "@/lib/heart-data";
 import { enabledHeartTabs, type HeartEnabled, type HeartTab } from "@/lib/heart-tabs";
+import { resolveDayTabs } from "@/lib/practice-schedule";
 
 import { HeartBoard } from "./_components/heart-board";
 
@@ -26,9 +27,24 @@ export default async function HeartPage({ searchParams }: PageProps<"/heart">) {
   const [params, view] = await Promise.all([searchParams, getHeart(user)]);
   const raw = Array.isArray(params.tab) ? params.tab[0] : params.tab;
 
-  const tabs = enabledHeartTabs(view.enabled);
-  // A tab that's switched off (or never existed) lands on the first one on.
-  const tab: HeartTab | undefined = tabs.find((value) => value === raw) ?? tabs[0];
+  const enabledTabs = enabledHeartTabs(view.enabled);
+  const scheduledToday: Record<HeartTab, boolean> = {
+    prayer: true,
+    gratitude: view.gratitude.tending.todayScheduled,
+    dua: view.dua.tending.todayScheduled,
+    recitation: view.recitation.tending.todayScheduled,
+  };
+  const { activeTabs, offDayTabs, initialTab } = resolveDayTabs(
+    enabledTabs,
+    (tab) => scheduledToday[tab],
+    raw,
+  );
+  const activeEnabled: HeartEnabled = {
+    prayer: activeTabs.includes("prayer"),
+    gratitude: activeTabs.includes("gratitude"),
+    dua: activeTabs.includes("dua"),
+    recitation: activeTabs.includes("recitation"),
+  };
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-8 md:py-12">
@@ -36,11 +52,18 @@ export default async function HeartPage({ searchParams }: PageProps<"/heart">) {
         <h1 className="text-display">
           Heart <InfoTip term="heart" className="ml-1" />
         </h1>
-        {tab && <p className="text-muted-foreground mt-2 max-w-prose text-body">{intro(view.enabled)}</p>}
+        {enabledTabs.length > 0 && activeTabs.length > 0 && (
+          <p className="text-muted-foreground mt-2 max-w-prose text-body">{intro(activeEnabled)}</p>
+        )}
       </header>
 
-      {tab ? (
-        <HeartBoard initialTab={tab} view={view} />
+      {enabledTabs.length > 0 ? (
+        <HeartBoard
+          initialTab={initialTab}
+          activeTabs={activeTabs}
+          offDayTabs={offDayTabs}
+          view={view}
+        />
       ) : (
         <div className="border-border mx-auto max-w-md rounded-2xl border border-dashed px-6 py-14 text-center">
           <p className="font-display text-2xl">Heart is switched off</p>

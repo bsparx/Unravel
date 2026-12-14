@@ -139,7 +139,11 @@ export function FastingPanel({ view }: { view: FastingView }) {
   // The chip names the plan; the prayer and meal names add width a phone
   // doesn't have, so they show from sm up.
   const scheduleSuffix =
-    plan.daysOfWeek.length < 7 ? ` · ${describeFastDays(plan.daysOfWeek)}` : "";
+    view.scheduleMode === "alternating"
+      ? " · Every other day"
+      : plan.daysOfWeek.length < 7
+        ? ` · ${describeFastDays(plan.daysOfWeek)}`
+        : "";
   const planLabel =
     plan.kind === "ISLAMIC" ? (
       today ? (
