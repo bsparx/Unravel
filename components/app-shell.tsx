@@ -114,6 +114,7 @@ export function AppShell({
   mindEnabled = true,
   heartEnabled = true,
   bodyEnabled = true,
+  skillsEnabled = true,
 }: {
   children: React.ReactNode;
   banner?: React.ReactNode;
@@ -123,6 +124,8 @@ export function AppShell({
   heartEnabled?: boolean;
   /** Likewise Body, with both exercises and fasting off. */
   bodyEnabled?: boolean;
+  /** Likewise Skills, with both development and eating the frog off. */
+  skillsEnabled?: boolean;
   /** Read from the sidebar_state cookie so the choice survives reloads. */
   defaultOpen?: boolean;
 }) {
@@ -130,9 +133,12 @@ export function AppShell({
   // `"/"` works here without a special case: the equality catches it, and
   // `startsWith("//")` is never true. Don't "fix" this into `startsWith(href)`
   // — that would light up Today on every single route.
-  // Mind, Heart and Body leave the nav when every one of their practices is off.
+  // Mind, Heart, Body and Skills leave the nav when every one of their practices is off.
   const shown = ({ href }: { href: string }) =>
-    (mindEnabled || href !== "/mind") && (heartEnabled || href !== "/heart") && (bodyEnabled || href !== "/body");
+    (mindEnabled || href !== "/mind") &&
+    (heartEnabled || href !== "/heart") &&
+    (bodyEnabled || href !== "/body") &&
+    (skillsEnabled || href !== "/skills");
   const isActive = (href: string) =>
     pathname === href ||
     pathname.startsWith(`${href}/`) ||

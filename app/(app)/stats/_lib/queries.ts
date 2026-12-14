@@ -7,14 +7,20 @@ import {
   diffInDays,
   formatDuration,
   toISODate,
+  toLocalDate,
   todayLocal,
 } from "@/lib/dates";
 import type { User } from "@/lib/generated/prisma/client";
+import { DEV_LANGUAGES, isDevLanguage, type DevLanguageKey } from "@/lib/dev-roadmaps";
 import { countEndingSummaryNotes, parseMissedNotes } from "@/lib/ending-summary";
+import { PRACTICE_INFO, frogDayKept, isFrogPractice } from "@/lib/frogs";
 import { heartEnabled } from "@/lib/heart-data";
 import { enabledHeartTabs } from "@/lib/heart-tabs";
 import { mindEnabled } from "@/lib/mind-data";
 import { MIND_TABS } from "@/lib/mind-tabs";
+import { practiceDoneDays } from "@/lib/practice-days";
+import { enabledSkillTabs } from "@/lib/skill-tabs";
+import { skillsEnabled } from "@/lib/skills-data";
 import {
   ENDING_SUMMARY_SECONDS,
   ENDING_SUMMARY_TIME_HINT,
@@ -37,8 +43,10 @@ import {
   ENDING_SUMMARY_ITEM_ID,
   HEART_PRACTICE_LABELS,
   MIND_PRACTICE_LABELS,
+  SKILL_PRACTICE_LABELS,
   heartItemId,
   mindItemId,
+  skillItemId,
   normalizeStatsWindowDays,
   resolveStatsWindow,
   type DayItemEntry,
@@ -78,8 +86,10 @@ export async function getStatsRange(
 
   const mind = mindEnabled(user);
   const heart = heartEnabled(user);
+  const skills = skillsEnabled(user);
   const enabledMind = MIND_TABS.filter((tab) => mind[tab]);
   const enabledHeart = enabledHeartTabs(heart);
+  const enabledSkills = enabledSkillTabs(skills);
 
   const journalKinds: ("GRATITUDE" | "DUA")[] = [];
   if (heart.gratitude) journalKinds.push("GRATITUDE");
@@ -99,6 +109,8 @@ export async function getStatsRange(
     journalEntries,
     recitationLogs,
     prayerChecks,
+    devLogs,
+    frogRows,
     endingSummaries,
   ] = await Promise.all([
     prisma.task.findMany({
@@ -251,6 +263,26 @@ export async function getStatsRange(
         })
       : Promise.resolve([]),
 
+    skills.development
+      ? prisma.devLog.findMany({
+          where: { userId: user.id, date: { gte: from, lte: to } },
+          select: { date: true, language: true, createdAt: true },
+        })
+      : Promise.resolve([]),
+
+    skills.frog
+      ? prisma.frog.findMany({
+          where: { userId: user.id, date: { gte: from, lte: to } },
+          orderBy: [{ date: "asc" }, { position: "asc" }],
+          select: {
+            date: true,
+            taskId: true,
+            practice: true,
+            task: { select: { type: true, title: true, completedAt: true } },
+          },
+        })
+      : Promise.resolve([]),
+
     prisma.endingSummary.findMany({
       where: { userId: user.id, date: { gte: from, lte: to } },
       select: {
@@ -344,7 +376,21 @@ export async function getStatsRange(
           : describeSchedule(practiceSchedule(user, tab)),
       timeHint: HEART_TIME_HINTS[tab],
     })),
+    ...enabledSkills.map((tab) => ({
+      id: skillItemId(tab),
+      group: "skills" as const,
+      title: SKILL_PRACTICE_LABELS[tab],
+      scheduleLabel: describeSchedule(practiceSchedule(user, tab)),
+    })),
   ];
+
+  // If any frog in this window points at a practice, read those practices'
+  // done days via the same helper the pond itself uses.
+  const frogPractices = [...new Set(frogRows.map((row) => row.practice).filter(isFrogPractice))];
+  const frogPracticeDone =
+    frogPractices.length > 0
+      ? await practiceDoneDays(user, frogPractices, from)
+      : new Map();
 
   /** Keep the earliest timestamp recorded on the same local calendar day. */
   const pickEarliest = (
@@ -387,6 +433,43 @@ export async function getStatsRange(
         completedAt: pickEarliest(null, stamp, iso),
       });
     }
+  }
+
+  // ---- index Skills completions by day ------------------------------------
+
+  const devLogByDay = new Map<
+    string,
+    { languages: DevLanguageKey[]; count: number; firstAt: Date | null }
+  >();
+  for (const row of devLogs) {
+    const iso = toISODate(row.date);
+    const cur = devLogByDay.get(iso) ?? { languages: [], count: 0, firstAt: null };
+    if (isDevLanguage(row.language)) cur.languages.push(row.language);
+    cur.count += 1;
+    cur.firstAt = pickEarliest(cur.firstAt, row.createdAt, iso);
+    devLogByDay.set(iso, cur);
+  }
+
+  const frogsByDay = new Map<string, { title: string; eaten: boolean }[]>();
+  for (const row of frogRows) {
+    const iso = toISODate(row.date);
+    let frog: { title: string; eaten: boolean } | null = null;
+    if (row.task) {
+      frog = {
+        title: row.task.title,
+        eaten:
+          row.task.type === "HABIT"
+            ? habitOccByKey.get(`${row.taskId}:${iso}`)?.status === "DONE"
+            : row.task.completedAt !== null &&
+              toISODate(toLocalDate(row.task.completedAt, user.timezone)) <= iso,
+      };
+    } else if (isFrogPractice(row.practice)) {
+      frog = {
+        title: PRACTICE_INFO[row.practice].label,
+        eaten: frogPracticeDone.get(row.practice)?.has(iso) ?? false,
+      };
+    }
+    if (frog) frogsByDay.set(iso, [...(frogsByDay.get(iso) ?? []), frog]);
   }
 
   // ---- index Mind & Heart completions by day ------------------------------
@@ -852,7 +935,64 @@ export async function getStatsRange(
       };
     }
 
-    // 4. Ending summary habit (when toggled on in Settings)
+    // 4. Skills (Settings-enabled only). Development and Eating the Frog carry
+    // schedules with the exact same break-day rule as Mind and Heart.
+    for (const tab of enabledSkills) {
+      const id = skillItemId(tab);
+      const scheduled = isScheduledOn(practiceSchedule(user, tab), date);
+      let done = false;
+      let detail: string | null = null;
+      let firstAt: Date | null = null;
+
+      if (tab === "development") {
+        const entry = devLogByDay.get(iso);
+        if (entry && entry.count > 0) {
+          done = true;
+          firstAt = entry.firstAt;
+          const names = [...new Set(entry.languages)].map(
+            (key) => DEV_LANGUAGES[key].name,
+          );
+          if (names.length === 1) {
+            detail = entry.count > 1 ? `${names[0]} · ${entry.count} notes` : names[0];
+          } else if (names.length === 2) {
+            detail = `${names[0]} and ${names[1]}`;
+          } else {
+            detail = `${entry.count} ${entry.count === 1 ? "note" : "notes"}`;
+          }
+        }
+      } else {
+        const dayFrogs = frogsByDay.get(iso) ?? [];
+        if (dayFrogs.length > 0) {
+          const eaten = dayFrogs.filter((f) => f.eaten).length;
+          if (frogDayKept(dayFrogs)) {
+            done = true;
+            detail =
+              dayFrogs.length === 1
+                ? dayFrogs[0].title
+                : `${dayFrogs.length} frogs eaten`;
+          } else if (eaten > 0) {
+            detail = `${eaten} of ${dayFrogs.length} eaten`;
+          }
+        }
+      }
+
+      dayItems[id] = {
+        itemId: id,
+        status: !scheduled
+          ? done
+            ? "bonus"
+            : "inactive"
+          : done
+            ? "done"
+            : isToday
+              ? "open"
+              : "missed",
+        detail,
+        ...(done ? timeFields(firstAt) : {}),
+      };
+    }
+
+    // 5. Ending summary habit (when toggled on in Settings)
     const summaryEntry = endingSummaryByDay.get(iso);
     if (user.endingSummaryEnabled) {
       if (summaryEntry) {

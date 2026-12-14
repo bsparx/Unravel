@@ -237,8 +237,11 @@ import {
 import {
   ENDING_SUMMARY_ITEM_ID,
   HEART_PRACTICE_LABELS,
+  SKILL_PRACTICE_LABELS,
   partitionDayItems,
+  skillItemId,
 } from "@/lib/stats-summary";
+import { enabledSkillTabs } from "@/lib/skill-tabs";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
 import { reminderSchema, subscriptionSchema } from "@/lib/validation";
@@ -5639,6 +5642,8 @@ check("practiceSchedule(user, …) folds fasting's columns and each JSON column"
     mindGratitudeSchedule: null,
     mindDuaSchedule: null,
     heartRecitationSchedule: { mode: "alternating", anchor: "2026-11-16" },
+    skillDevelopmentSchedule: { mode: "weekdays", daysOfWeek: [1, 3, 5] },
+    skillFrogSchedule: { mode: "alternating", anchor: "2026-11-17" },
     fastScheduleMode: "weekdays",
     fastAlternatingAnchor: null,
     fastDaysOfWeek: [1, 4],
@@ -5651,6 +5656,14 @@ check("practiceSchedule(user, …) folds fasting's columns and each JSON column"
   assert.deepEqual(practiceSchedule(base, "recitation"), {
     mode: "alternating",
     anchor: "2026-11-16",
+  });
+  assert.deepEqual(practiceSchedule(base, "development"), {
+    mode: "weekdays",
+    daysOfWeek: [1, 3, 5],
+  });
+  assert.deepEqual(practiceSchedule(base, "frog"), {
+    mode: "alternating",
+    anchor: "2026-11-17",
   });
   assert.deepEqual(practiceSchedule(base, "fasting"), {
     mode: "weekdays",
@@ -5803,6 +5816,48 @@ check("exercises alternating anchor stays pinned across days rather than shiftin
     isScheduledOnISO(legacy, "2026-12-14"),
     isScheduledOnISO(legacy, "2026-12-15"),
   );
+});
+
+check("skills schedules, stats IDs, deep links, and settings validation work end-to-end", () => {
+  assert.deepEqual(enabledSkillTabs({ development: true, frog: false }), ["development"]);
+  assert.deepEqual(enabledSkillTabs({ development: false, frog: false }), []);
+  assert.equal(skillItemId("development"), "skills:development");
+  assert.equal(skillItemId("frog"), "skills:frog");
+  assert.equal(SKILL_PRACTICE_LABELS.development, "Development");
+  assert.equal(SKILL_PRACTICE_LABELS.frog, "Eating the Frog");
+  assert.equal(
+    trackableItemHref({ id: skillItemId("development"), group: "skills" }),
+    "/skills?tab=development",
+  );
+  assert.equal(
+    trackableItemHref({ id: skillItemId("frog"), group: "skills" }),
+    "/skills?tab=frog",
+  );
+
+  const parsed = settingsSchema.parse({
+    timezone: "Asia/Karachi",
+    weekStart: "1",
+    pomodoroMinutes: "25",
+    shortBreakMinutes: "5",
+    longBreakMinutes: "15",
+    longBreakEvery: "4",
+    skillDevelopmentEnabled: true,
+    skillDevelopmentSchedule: JSON.stringify({ mode: "weekdays", daysOfWeek: [1, 3, 5] }),
+    skillFrogEnabled: true,
+    skillFrogSchedule: JSON.stringify({ mode: "alternating", startOffset: 1 }),
+  });
+  assert.equal(parsed.skillDevelopmentEnabled, true);
+  assert.deepEqual(parsed.skillDevelopmentSchedule, {
+    mode: "weekdays",
+    daysOfWeek: [1, 3, 5],
+    startOffset: 0,
+  });
+  assert.equal(parsed.skillFrogEnabled, true);
+  assert.deepEqual(parsed.skillFrogSchedule, {
+    mode: "alternating",
+    daysOfWeek: [],
+    startOffset: 1,
+  });
 });
 
 console.log("\nending summary — close flow, averages, and validation");

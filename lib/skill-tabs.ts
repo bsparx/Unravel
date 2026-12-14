@@ -9,3 +9,10 @@
  */
 export const SKILL_TABS = ["development", "frog"] as const;
 export type SkillTab = (typeof SKILL_TABS)[number];
+
+export type SkillEnabled = Record<SkillTab, boolean>;
+
+/** The Skills tabs that are switched on in Settings, in display order. */
+export function enabledSkillTabs(enabled: SkillEnabled): SkillTab[] {
+  return SKILL_TABS.filter((tab) => enabled[tab]);
+}

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/auth";
 import { DEV_LANGUAGES, isDevLanguage } from "@/lib/dev-roadmaps";
@@ -21,6 +21,7 @@ export default async function RoadmapPage({ params }: PageProps<"/skills/develop
   const { language } = await params;
   if (!isDevLanguage(language)) notFound();
   const user = await requireUser();
+  if (!user.skillDevelopmentEnabled) redirect("/skills");
   const view = await getDevRoadmap(user, language);
 
   return (

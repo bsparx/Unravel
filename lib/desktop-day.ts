@@ -32,7 +32,7 @@ export type DesktopDayItem = {
 
 export type DesktopDayPractice = {
   id: string;
-  group: "mind" | "heart" | "close";
+  group: "mind" | "heart" | "skills" | "close";
   title: string;
   scheduleLabel: string;
   timeHint: string | null;
@@ -109,17 +109,21 @@ export async function getDesktopDayPayload(
     const isPractice =
       item.group === "mind" ||
       item.group === "heart" ||
+      item.group === "skills" ||
       item.id === ENDING_SUMMARY_ITEM_ID;
     if (!isPractice) continue;
 
     const entry = todayRecord?.items[item.id];
+    if (entry?.status === "inactive") continue;
     const done = entry?.status === "done" || entry?.status === "bonus";
     const group: DesktopDayPractice["group"] =
       item.id === ENDING_SUMMARY_ITEM_ID
         ? "close"
         : item.group === "heart"
           ? "heart"
-          : "mind";
+          : item.group === "skills"
+            ? "skills"
+            : "mind";
 
     const serialized: DesktopDayPractice = {
       id: item.id,

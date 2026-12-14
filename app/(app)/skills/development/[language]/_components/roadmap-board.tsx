@@ -81,7 +81,7 @@ export function RoadmapBoard({ view }: { view: DevRoadmapView }) {
     <div className="space-y-12">
       <header className="space-y-6">
         <Link
-          href="/skills"
+          href="/skills?tab=development"
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex items-center gap-1.5 rounded-full px-1 text-label font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           <ArrowLeft className="size-4" aria-hidden />

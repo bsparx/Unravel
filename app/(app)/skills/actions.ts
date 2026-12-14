@@ -26,6 +26,8 @@ const invalid = (error: Parameters<typeof fieldErrorsFrom>[0]): ActionState => {
 
 const refresh = (language?: string) => {
   revalidatePath("/skills");
+  revalidatePath("/stats");
+  revalidatePath("/close");
   if (language) revalidatePath(`/skills/development/${language}`);
 };
 

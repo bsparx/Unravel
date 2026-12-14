@@ -10,6 +10,7 @@ import {
   Circle,
   Clock,
   Compass,
+  GraduationCap,
   HandHeart,
   Minus,
   Moon,
@@ -79,6 +80,7 @@ export function DayDetailSheet({
   const habitItems = selectedItems.filter((item) => item.group === "habit");
   const mindItems = selectedItems.filter((item) => item.group === "mind");
   const heartItems = selectedItems.filter((item) => item.group === "heart");
+  const skillsItems = selectedItems.filter((item) => item.group === "skills");
 
   const practiceTimeEntries = selectedItems
     .map((item) => ({ item, entry: day.items[item.id] }))
@@ -102,6 +104,7 @@ export function DayDetailSheet({
   const habits = partitionDayItems(habitItems, day.items);
   const mind = partitionDayItems(mindItems, day.items);
   const heart = partitionDayItems(heartItems, day.items);
+  const skills = partitionDayItems(skillsItems, day.items);
 
   const hasAnyVisibleQuota =
     habits.active.length > 0 ||
@@ -109,7 +112,9 @@ export function DayDetailSheet({
     mind.active.length > 0 ||
     mind.bonus.length > 0 ||
     heart.active.length > 0 ||
-    heart.bonus.length > 0;
+    heart.bonus.length > 0 ||
+    skills.active.length > 0 ||
+    skills.bonus.length > 0;
 
   const badgeLabel = day.isToday
     ? "Today"
@@ -374,6 +379,17 @@ export function DayDetailSheet({
               label="Heart"
               active={heart.active}
               bonus={heart.bonus}
+              dayItems={day.items}
+            />
+          )}
+
+          {/* Skills section — only Skills active (or done as bonus) on this day */}
+          {(skills.active.length > 0 || skills.bonus.length > 0) && (
+            <GroupSection
+              icon={GraduationCap}
+              label="Skills"
+              active={skills.active}
+              bonus={skills.bonus}
               dayItems={day.items}
             />
           )}

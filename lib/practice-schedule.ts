@@ -28,7 +28,7 @@ import { WEEKDAYS, addDays, diffInDays, parseLocalDate, toISODate } from "@/lib/
 import type { User } from "@/lib/generated/prisma/client";
 
 /** Any practice that can hold a schedule: Mind's six, Heart's three movable
- *  ones (the five prayers are daily by nature), and Body's two. */
+ *  ones (the five prayers are daily by nature), Body's two, and Skills' two. */
 export type SchedulablePractice =
   | "braindump"
   | "meditate"
@@ -40,9 +40,11 @@ export type SchedulablePractice =
   | "dua"
   | "recitation"
   | "exercises"
-  | "fasting";
+  | "fasting"
+  | "development"
+  | "frog";
 
-/** The nine practices whose schedule is a JSON column on `User`. Exercises
+/** The eleven practices whose schedule is a JSON column on `User`. Exercises
  *  schedules by its routine days and fasting by `fastDaysOfWeek`, so neither
  *  is in here. */
 export type JsonSchedulablePractice = Exclude<SchedulablePractice, "exercises" | "fasting">;
@@ -229,6 +231,8 @@ export const PRACTICE_SCHEDULE_COLUMNS = {
   gratitude: "mindGratitudeSchedule",
   dua: "mindDuaSchedule",
   recitation: "heartRecitationSchedule",
+  development: "skillDevelopmentSchedule",
+  frog: "skillFrogSchedule",
 } as const satisfies Record<JsonSchedulablePractice, string>;
 
 /** A practice's schedule off the User row. The JSON practices read their

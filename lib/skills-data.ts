@@ -11,6 +11,8 @@ import {
   type DevLanguageKey,
 } from "@/lib/dev-roadmaps";
 import type { FrogView } from "@/lib/frogs-data";
+import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
+import type { SkillEnabled, SkillTab } from "@/lib/skill-tabs";
 import { historySince, tend, type Tending } from "@/lib/tending";
 
 /** The most notes the Development tab's journal shows. */
@@ -56,8 +58,20 @@ export type DevelopmentView = {
   checked: string[];
 };
 
-/** Everything /skills shows: one view per skill tab. */
-export type SkillsView = { development: DevelopmentView; frog: FrogView };
+/** Everything /skills shows: enabled flags, schedule labels, and one view per skill tab. */
+export type SkillsView = {
+  enabled: SkillEnabled;
+  scheduleLabels: Record<SkillTab, string>;
+  development: DevelopmentView;
+  frog: FrogView;
+};
+
+export function skillsEnabled(user: User): SkillEnabled {
+  return {
+    development: user.skillDevelopmentEnabled,
+    frog: user.skillFrogEnabled,
+  };
+}
 
 export type DevRoadmapView = {
   language: DevLanguageKey;
@@ -147,7 +161,14 @@ export async function getDevelopment(user: User): Promise<DevelopmentView> {
   // The newest note says which language you're in at the moment.
   const newest = recentRows.map((row) => row.language).find(isDevLanguage) ?? null;
 
-  const tending = tend(historySince(todayISO, byDay.keys(), (date) => dayLabel.format(date)));
+  const tending = tend(
+    historySince(
+      todayISO,
+      byDay.keys(),
+      (date) => dayLabel.format(date),
+      schedulePredicate(practiceSchedule(user, "development")),
+    ),
+  );
 
   return {
     tending,

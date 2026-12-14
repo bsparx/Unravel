@@ -1,7 +1,14 @@
 "use client";
 
-import { SectionTabs, useUrlTab, type TabDot } from "@/components/section-tabs";
-import { SKILL_TABS, type SkillTab } from "@/lib/skill-tabs";
+import {
+  OffDayBanner,
+  OffDayTabsMenu,
+  RestDayCard,
+  SectionTabs,
+  useUrlTab,
+  type TabDot,
+} from "@/components/section-tabs";
+import type { SkillTab } from "@/lib/skill-tabs";
 import type { SkillsView } from "@/lib/skills-data";
 
 import { DevelopmentPanel } from "./development-panel";
@@ -30,13 +37,29 @@ const DOT: Record<SkillTab, TabDot> = {
   },
 };
 
+const DOT_COLOURS: Record<SkillTab, string> = {
+  development: DOT.development.colour,
+  frog: DOT.frog.colour,
+};
+
 /**
  * /skills: one tab per skill being cultivated, each with its own scene.
  * Development is the first, Eating the Frog the second; a new skill is a
  * tab here, a key in lib/skill-tabs.ts, and a panel.
  */
-export function SkillsBoard({ initialTab, view }: { initialTab: SkillTab; view: SkillsView }) {
-  const [tab, switchTab] = useUrlTab<SkillTab>(initialTab, SKILL_TABS);
+export function SkillsBoard({
+  initialTab,
+  activeTabs,
+  offDayTabs,
+  view,
+}: {
+  initialTab: SkillTab | null;
+  activeTabs: SkillTab[];
+  offDayTabs: SkillTab[];
+  view: SkillsView;
+}) {
+  const [tab, switchTab] = useUrlTab<SkillTab>(initialTab, activeTabs);
+  const isViewingOffDay = tab !== null && offDayTabs.includes(tab);
 
   const doneToday: Record<SkillTab, boolean> = {
     development: view.development.tending.today,
@@ -45,23 +68,55 @@ export function SkillsBoard({ initialTab, view }: { initialTab: SkillTab; view: 
 
   return (
     <div>
-      <div className="mb-8">
-        <SectionTabs
-          label="Skills"
-          idPrefix="skills"
-          tabs={SKILL_TABS}
-          value={tab}
-          onChange={switchTab}
-          labels={LABELS}
-          dots={DOT}
-          doneToday={doneToday}
-        />
-      </div>
+      {(activeTabs.length > 0 || isViewingOffDay) && (
+        <div className="mb-8 flex flex-wrap items-center gap-3">
+          <SectionTabs
+            label="Skills"
+            idPrefix="skills"
+            tabs={activeTabs}
+            value={tab}
+            onChange={switchTab}
+            labels={LABELS}
+            dots={DOT}
+            doneToday={doneToday}
+          />
+          <OffDayTabsMenu
+            offDayTabs={offDayTabs}
+            value={tab}
+            onSelect={switchTab}
+            labels={LABELS}
+            scheduleLabels={view.scheduleLabels}
+            doneToday={doneToday}
+            dotColours={DOT_COLOURS}
+          />
+        </div>
+      )}
 
-      <section id={`skills-${tab}`} role="tabpanel" aria-label={LABELS[tab]}>
-        {tab === "development" && <DevelopmentPanel view={view.development} />}
-        {tab === "frog" && <FrogPanel view={view.frog} />}
-      </section>
+      {tab === null ? (
+        <RestDayCard
+          sectionName="Skills"
+          settingsHash="skills"
+          offDayTabs={offDayTabs}
+          labels={LABELS}
+          scheduleLabels={view.scheduleLabels}
+          doneToday={doneToday}
+          onOpenTab={switchTab}
+        />
+      ) : (
+        <section id={`skills-${tab}`} role="tabpanel" aria-label={LABELS[tab]}>
+          {isViewingOffDay && (
+            <OffDayBanner
+              practiceLabel={LABELS[tab]}
+              scheduleLabel={view.scheduleLabels[tab]}
+              settingsHash="skills"
+              hasActiveTabs={activeTabs.length > 0}
+              onBackToToday={() => switchTab(activeTabs[0] ?? null)}
+            />
+          )}
+          {tab === "development" && <DevelopmentPanel view={view.development} />}
+          {tab === "frog" && <FrogPanel view={view.frog} />}
+        </section>
+      )}
     </div>
   );
 }

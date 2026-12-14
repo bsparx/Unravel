@@ -66,6 +66,8 @@ export type SettingsValues = {
   bodyFastingEnabled: boolean;
   bodyExercisesSceneEnabled: boolean;
   bodyFastingSceneEnabled: boolean;
+  skillDevelopmentEnabled: boolean;
+  skillFrogEnabled: boolean;
   endingSummaryEnabled: boolean;
   frogAtClose: boolean;
   statsWindowDays: StatsWindowDays;
@@ -86,6 +88,8 @@ export type SettingsValues = {
   duaSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
   recitationSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
   fastingSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  developmentSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  frogSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
   exercisesScheduleMode: "weekdays" | "alternating";
   exercisesScheduleStartOffset: 0 | 1;
 };
@@ -179,6 +183,9 @@ export function SettingsForm({
   const [mindDisputationOn, setMindDisputationOn] = useState(values.mindDisputationEnabled);
   const [mindMantraOn, setMindMantraOn] = useState(values.mindMantraEnabled);
   const [recitationOn, setRecitationOn] = useState(values.heartRecitationEnabled);
+  const [skillDevelopmentOn, setSkillDevelopmentOn] = useState(values.skillDevelopmentEnabled);
+  const [skillFrogOn, setSkillFrogOn] = useState(values.skillFrogEnabled);
+  const [frogAtClose, setFrogAtClose] = useState(values.frogAtClose);
 
   const error = (field: string) =>
     state.status === "error" ? state.fieldErrors?.[field] : undefined;
@@ -753,25 +760,72 @@ export function SettingsForm({
           </div>
         </section>
 
-        <section id="frog" className="scroll-mt-8 space-y-4">
+        <section id="skills" className="scroll-mt-8 space-y-4">
           <div>
             <h2 className="font-display text-title flex items-center gap-1">
-              Eating the Frog <InfoTip term="frog" />
+              Skills <InfoTip term="skills" />
             </h2>
             <p className="text-muted-foreground text-label">
-              The things that matter most each day, done before anything else.
-              A frog can be a to-do, a habit, or a practice from Mind, Heart,
-              Body or Skills, and a day holds as many as you drag onto its
-              pond. Every day each frog is eaten, the pond on Skills grows.
+              Choose which skills appear on the Skills page and when each one is
+              scheduled. With both off, Skills leaves the sidebar. Your notes,
+              roadmaps and frog history are kept when a skill is switched off.
             </p>
           </div>
 
-          <CheckboxField
-            id="frogAtClose"
-            label="Choose tomorrow's frogs when I close the day"
-            hint="Closing the day asks for tomorrow's frogs, so the morning starts already decided. Off, you choose them on the day itself, on Today or on Skills."
-            defaultChecked={values.frogAtClose}
-          />
+          <div className="space-y-5">
+            <div className="space-y-3">
+              <CheckboxField
+                id="skillDevelopmentEnabled"
+                label="Development"
+                hint="A little coding or something new learned on your chosen days, logged against a language roadmap. Each day with a note adds to the orbital station."
+                checked={skillDevelopmentOn}
+                onCheckedChange={setSkillDevelopmentOn}
+              />
+              <ScheduleBlock
+                label="Development schedule"
+                on={skillDevelopmentOn}
+                field={scheduleField(
+                  "skillDevelopmentSchedule",
+                  values.developmentSchedule.schedule,
+                  values.developmentSchedule.choice,
+                )}
+              />
+            </div>
+
+            <div id="frog" className="scroll-mt-8 space-y-3">
+              <CheckboxField
+                id="skillFrogEnabled"
+                label="Eating the Frog"
+                hint="The things that matter most each day, done before anything else. A frog can be a to-do, a habit, or a practice from Mind, Heart, Body or Skills. Every day each frog is eaten, the pond grows."
+                checked={skillFrogOn}
+                onCheckedChange={setSkillFrogOn}
+              />
+              {skillFrogOn ? (
+                <>
+                  <div className="sm:pl-7">
+                    <CheckboxField
+                      id="frogAtClose"
+                      label="Choose tomorrow's frogs when I close the day"
+                      hint="Closing the day asks for tomorrow's frogs, so the morning starts already decided. Off, you choose them on the day itself, on Today or on Skills."
+                      checked={frogAtClose}
+                      onCheckedChange={setFrogAtClose}
+                    />
+                  </div>
+                  <ScheduleBlock
+                    label="Eating the Frog schedule"
+                    on={skillFrogOn}
+                    field={scheduleField(
+                      "skillFrogSchedule",
+                      values.frogSchedule.schedule,
+                      values.frogSchedule.choice,
+                    )}
+                  />
+                </>
+              ) : (
+                <input type="hidden" name="frogAtClose" value={String(frogAtClose)} />
+              )}
+            </div>
+          </div>
         </section>
 
         <section id="close" className="scroll-mt-8 space-y-4">

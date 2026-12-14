@@ -66,13 +66,16 @@ export function parseMissedNotes(raw: unknown): MissedHabitNote[] {
   return out;
 }
 
-/** Direct link to go complete a trackable habit or Mind/Heart practice. */
+/** Direct link to go complete a trackable habit or Mind/Heart/Skills practice. */
 export function trackableItemHref(item: Pick<TrackableItem, "id" | "group">): string {
   if (item.group === "mind" && item.id.startsWith("mind:")) {
     return `/mind?tab=${item.id.slice("mind:".length)}`;
   }
   if (item.group === "heart" && item.id.startsWith("heart:")) {
     return `/heart?tab=${item.id.slice("heart:".length)}`;
+  }
+  if (item.group === "skills" && item.id.startsWith("skills:")) {
+    return `/skills?tab=${item.id.slice("skills:".length)}`;
   }
   if (item.id === ENDING_SUMMARY_ITEM_ID) {
     return "/close?step=summary";

@@ -71,6 +71,8 @@ export async function updateSettings(
     "bodyFastingEnabled",
     "bodyExercisesSceneEnabled",
     "bodyFastingSceneEnabled",
+    "skillDevelopmentEnabled",
+    "skillFrogEnabled",
     "endingSummaryEnabled",
     "frogAtClose",
   ]) {
@@ -140,6 +142,8 @@ export async function updateSettings(
     { practice: "gratitude", choice: input.mindGratitudeSchedule },
     { practice: "dua", choice: input.mindDuaSchedule },
     { practice: "recitation", choice: input.heartRecitationSchedule },
+    { practice: "development", choice: input.skillDevelopmentSchedule },
+    { practice: "frog", choice: input.skillFrogSchedule },
   ];
   for (const { practice, choice } of jsonPractices) {
     if (choice) {
@@ -203,6 +207,8 @@ export async function updateSettings(
       bodyFastingEnabled: input.bodyFastingEnabled,
       bodyExercisesSceneEnabled: input.bodyExercisesSceneEnabled,
       bodyFastingSceneEnabled: input.bodyFastingSceneEnabled,
+      skillDevelopmentEnabled: input.skillDevelopmentEnabled,
+      skillFrogEnabled: input.skillFrogEnabled,
       endingSummaryEnabled: input.endingSummaryEnabled,
       frogAtClose: input.frogAtClose,
       statsWindowDays: input.statsWindowDays,

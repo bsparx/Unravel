@@ -17,6 +17,7 @@
 import { addDays, parseLocalDate, toISODate } from "@/lib/dates";
 import type { MindTab } from "@/lib/mind-tabs";
 import type { HeartTab } from "@/lib/heart-tabs";
+import type { SkillTab } from "@/lib/skill-tabs";
 import type { TimerMode } from "@/lib/timer-math";
 
 /** Allowed /stats window lengths (in days) selectable in web Settings. */
@@ -148,7 +149,7 @@ export function resolveStatsWindow(
   };
 }
 
-export type TrackableGroup = "habit" | "mind" | "heart";
+export type TrackableGroup = "habit" | "mind" | "heart" | "skills";
 
 export type TrackableItem = {
   id: string;
@@ -274,8 +275,14 @@ export const HEART_PRACTICE_LABELS: Record<HeartTab, string> = {
   recitation: "Daily recitation",
 };
 
+export const SKILL_PRACTICE_LABELS: Record<SkillTab, string> = {
+  development: "Development",
+  frog: "Eating the Frog",
+};
+
 export const mindItemId = (tab: MindTab): string => `mind:${tab}`;
 export const heartItemId = (tab: HeartTab): string => `heart:${tab}`;
+export const skillItemId = (tab: SkillTab): string => `skills:${tab}`;
 export const ENDING_SUMMARY_ITEM_ID = "habit:ending-summary";
 
 export type DaySummary = {

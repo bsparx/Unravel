@@ -672,6 +672,10 @@ export const settingsSchema = z.object({
   mindGratitudeSchedule: practiceScheduleField,
   mindDuaSchedule: practiceScheduleField,
   heartRecitationSchedule: practiceScheduleField,
+  skillDevelopmentEnabled: z.coerce.boolean().default(true),
+  skillDevelopmentSchedule: practiceScheduleField,
+  skillFrogEnabled: z.coerce.boolean().default(true),
+  skillFrogSchedule: practiceScheduleField,
   gratitudeTemplate: z
     .string()
     .refine((id) => findTemplate("gratitude", id) !== null, "Pick a gratitude template.")

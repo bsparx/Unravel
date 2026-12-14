@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  GraduationCap,
   HandHeart,
   List,
   NotebookText,
@@ -108,7 +109,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
           <h1 className="font-display text-display">Statistics</h1>
           <p className="mt-1 text-label text-muted-foreground">
             {data.isLatest
-              ? `${labels.latest} of habits, mind & heart, and productive time.`
+              ? `${labels.latest} of habits, mind, heart, skills, and productive time.`
               : `${data.windowLabel} — tap any day for details.`}
           </p>
         </div>
@@ -772,6 +773,12 @@ function ItemSelectorPopover({
         icon: HandHeart,
         items: items.filter((item) => item.group === "heart"),
       },
+      {
+        key: "skills" as const,
+        label: "Skills",
+        icon: GraduationCap,
+        items: items.filter((item) => item.group === "skills"),
+      },
     ] satisfies {
       key: TrackableGroup;
       label: string;
@@ -881,7 +888,7 @@ function ItemSelectorPopover({
                             <span className="block truncate text-label font-medium">
                               {item.title}
                             </span>
-                            {item.group !== "habit" &&
+                            {item.timeHint &&
                               item.scheduleLabel !== "Every day" && (
                                 <span className="block truncate text-micro text-muted-foreground">
                                   {item.scheduleLabel}
@@ -893,11 +900,11 @@ function ItemSelectorPopover({
                             <span className="shrink-0 font-mono text-micro text-muted-foreground tabular-nums">
                               {item.timeHint}
                             </span>
-                          ) : item.group === "habit" ? (
+                          ) : (
                             <span className="shrink-0 text-micro text-muted-foreground">
                               {item.scheduleLabel}
                             </span>
-                          ) : null}
+                          )}
                         </button>
                       </li>
                     );

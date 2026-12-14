@@ -430,6 +430,13 @@ model User {
   // The Ubuntu desktop companion keeps its own fixed 14-day view.
   statsWindowDays Int @default(7)
 
+  // Skills. Development and Eating the Frog, each switchable and schedulable
+  // like Mind and Heart; with both off, Skills leaves the sidebar.
+  skillDevelopmentEnabled  Boolean @default(true)
+  skillDevelopmentSchedule Json?
+  skillFrogEnabled         Boolean @default(true)
+  skillFrogSchedule        Json?
+
   // Eating the Frog (Skills): whether the close of the day asks for
   // tomorrow's frogs; off, they're chosen on the day itself. How many a day
   // holds isn't a setting: it's however many you put on the pond.

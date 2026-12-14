@@ -30,6 +30,7 @@ import {
   exercisesSchedule,
   isScheduledOn,
   practiceSchedule,
+  schedulePredicate,
 } from "@/lib/practice-schedule";
 import { describeRecurrence, isDueOn } from "@/lib/recurrence";
 import { historySince, tend, type Tending } from "@/lib/tending";
@@ -153,7 +154,7 @@ export function enabledPractices(user: User): FrogPractice[] {
     ...mindEnabled(user),
     ...heartEnabled(user),
     ...bodyEnabled(user),
-    development: true,
+    development: user.skillDevelopmentEnabled,
   };
   return FROG_PRACTICES.filter((practice) => on[practice]);
 }
@@ -264,7 +265,7 @@ export async function getFrogDays(user: User, dates: readonly Date[]): Promise<F
   ]);
 
   const isPracticeScheduledOn = (practice: FrogPractice, day: Date): boolean => {
-    if (practice === "prayer" || practice === "development") return true;
+    if (practice === "prayer") return true;
     if (practice === "exercises") {
       if (user.bodyExercisesScheduleMode !== "alternating" && !routine) return true;
       return isScheduledOn(exercisesSchedule(user, routine?.daysOfWeek ?? []), day);
@@ -405,7 +406,14 @@ export async function getFrogTending(user: User): Promise<{ tending: Tending; da
   }
 
   const kept = [...byDay].filter(([, frogs]) => frogDayKept(frogs)).map(([iso]) => iso);
-  const tending = tend(historySince(todayISO, kept, (date) => dayLabel.format(date)));
+  const tending = tend(
+    historySince(
+      todayISO,
+      kept,
+      (date) => dayLabel.format(date),
+      schedulePredicate(practiceSchedule(user, "frog")),
+    ),
+  );
 
   const dayNotes = Object.fromEntries(
     [...byDay].map(([iso, frogs]) => {

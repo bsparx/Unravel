@@ -113,6 +113,8 @@ export default async function SettingsPage() {
           bodyFastingEnabled: user.bodyFastingEnabled,
           bodyExercisesSceneEnabled: user.bodyExercisesSceneEnabled,
           bodyFastingSceneEnabled: user.bodyFastingSceneEnabled,
+          skillDevelopmentEnabled: user.skillDevelopmentEnabled,
+          skillFrogEnabled: user.skillFrogEnabled,
           endingSummaryEnabled: user.endingSummaryEnabled,
           frogAtClose: user.frogAtClose,
           statsWindowDays: normalizeStatsWindowDays(user.statsWindowDays),
@@ -131,6 +133,8 @@ export default async function SettingsPage() {
           duaSchedule: scheduleChoice("dua"),
           recitationSchedule: scheduleChoice("recitation"),
           fastingSchedule: scheduleChoice("fasting"),
+          developmentSchedule: scheduleChoice("development"),
+          frogSchedule: scheduleChoice("frog"),
           exercisesScheduleMode: user.bodyExercisesScheduleMode as "weekdays" | "alternating",
           exercisesScheduleStartOffset: exercisesStartOffset,
         }}

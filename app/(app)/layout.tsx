@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { bodyEnabled } from "@/lib/body-data";
 import { heartEnabled } from "@/lib/heart-data";
 import { mindEnabled } from "@/lib/mind-data";
+import { skillsEnabled } from "@/lib/skills-data";
 
 export default async function AppLayout({
   children,
@@ -25,6 +26,7 @@ export default async function AppLayout({
         mindEnabled={Object.values(mindEnabled(user)).some(Boolean)}
         heartEnabled={Object.values(heartEnabled(user)).some(Boolean)}
         bodyEnabled={Object.values(bodyEnabled(user)).some(Boolean)}
+        skillsEnabled={Object.values(skillsEnabled(user)).some(Boolean)}
       >
         {children}
       </AppShell>
