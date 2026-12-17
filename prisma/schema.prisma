@@ -392,10 +392,11 @@ model User {
   /// Recitation's schedule, same shapes as the Mind columns above.
   heartRecitationSchedule Json?
 
-  // Body. Exercises and intermittent fasting, each switchable; with both off
+  // Body. Exercises, fasting, and medicines, each switchable; with all off
   // the page leaves the sidebar and the mobile bar.
   bodyExercisesEnabled      Boolean  @default(true)
   bodyFastingEnabled        Boolean  @default(true)
+  bodyMedicinesEnabled      Boolean  @default(true)
   /// Whether the 14-stage tending scenes show on the Exercises and Fasting tabs.
   bodyExercisesSceneEnabled Boolean  @default(true)
   bodyFastingSceneEnabled   Boolean  @default(true)
@@ -453,6 +454,8 @@ model User {
   endingSummaries     EndingSummary[]
   journal             JournalEntry[]
   fasts               Fast[]
+  medicines           Medicine[]
+  medicineLogs        MedicineLog[]
   exerciseCheckoffs   ExerciseCheckoff[]
   meditations         MeditationSession[]
   books               Book[]
@@ -2058,5 +2061,66 @@ model Frog {
   // first and task frogs don't collide on the second.
   @@unique([userId, date, taskId])
   @@unique([userId, date, practice])
+  @@index([userId, date])
+}
+
+// ---------------------------------------------------------------- medicines
+
+/// When in the day a dose of medicine is taken.
+enum MedicineSlot {
+  MORNING
+  AFTERNOON
+  NIGHT
+}
+
+/// Whether a medicine should be taken before food, after food, or either.
+enum MedicineFoodTiming {
+  BEFORE_FOOD
+  AFTER_FOOD
+  ANYTIME
+}
+
+/// One prescribed medicine. Doses are free-text ("1 tablet", "2 teaspoons",
+/// "5 ml") and nullable for slots the medicine is not taken in. Until `endDate`
+/// passes (inclusive, in User.timezone), each scheduled slot shows up in
+/// today's daily checklist on /body.
+model Medicine {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name          String
+  morningDose   String?
+  afternoonDose String?
+  nightDose     String?
+  foodTiming    MedicineFoodTiming @default(AFTER_FOOD)
+  /// Last local calendar day (inclusive) to take this medicine, UTC-midnight DATE.
+  endDate       DateTime           @db.Date
+  notes         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs MedicineLog[]
+
+  @@index([userId, endDate])
+}
+
+/// SPARSE: one row per dose taken on a given local calendar day. Because rows
+/// are scoped to `date`, every new day starts with a fresh checklist and no
+/// reset cron is needed.
+model MedicineLog {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  medicineId String
+  medicine   Medicine     @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  /// Local calendar date in User.timezone, as a UTC-midnight DATE.
+  date       DateTime     @db.Date
+  slot       MedicineSlot
+
+  createdAt DateTime @default(now())
+
+  @@unique([medicineId, date, slot])
   @@index([userId, date])
 }

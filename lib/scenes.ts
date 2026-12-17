@@ -1,12 +1,12 @@
-import { BODY_TABS, type BodyTab } from "@/lib/body-tabs";
+import { BODY_PRACTICE_TABS, type BodyPracticeTab } from "@/lib/body-tabs";
 import { HEART_TABS, type HeartTab } from "@/lib/heart-tabs";
 import { MIND_TABS, type MindTab } from "@/lib/mind-tabs";
 import { SKILL_TABS, type SkillTab } from "@/lib/skill-tabs";
 import { TEND_DAYS, type Tending } from "@/lib/tending";
 
 /** Every practice that keeps a scene: Heart's, Mind's, Body's and Skills'. */
-export type SceneKey = MindTab | HeartTab | BodyTab | SkillTab;
-export const SCENE_KEYS: readonly SceneKey[] = [...HEART_TABS, ...MIND_TABS, ...BODY_TABS, ...SKILL_TABS];
+export type SceneKey = MindTab | HeartTab | BodyPracticeTab | SkillTab;
+export const SCENE_KEYS: readonly SceneKey[] = [...HEART_TABS, ...MIND_TABS, ...BODY_PRACTICE_TABS, ...SKILL_TABS];
 
 /**
  * The scenes, one per practice on Heart, Mind, Body and Skills. Each is the

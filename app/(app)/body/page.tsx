@@ -10,6 +10,7 @@ import { enabledBodyTabs, type BodyEnabled, type BodyTab } from "@/lib/body-tabs
 import { prisma } from "@/lib/db";
 import { toISODate, todayLocal } from "@/lib/dates";
 import type { User } from "@/lib/generated/prisma/client";
+import { getMedicines } from "@/lib/medicines-data";
 import {
   describeSchedule,
   exercisesSchedule as resolveExercisesSchedule,
@@ -26,18 +27,18 @@ export const metadata = { title: "Body" };
 export type ExercisesData = ComponentProps<typeof ExercisesView>;
 
 /**
- * The body's two daily things, each switchable in Settings: the corrective
- * exercise week (with the body-map catalog under it), and intermittent
- * fasting (one eating window, and a log of real fasts). Only what's on is
- * loaded.
+ * Body's sections, each switchable in Settings: corrective exercises,
+ * fasting (intermittent or Islamic), and medicines (daily checklist for
+ * active prescriptions). Only what's on is loaded.
  */
 export default async function BodyPage({ searchParams }: PageProps<"/body">) {
   const user = await requireUser();
   const enabled = bodyEnabled(user);
-  const [params, exercises, fasting] = await Promise.all([
+  const [params, exercises, fasting, medicines] = await Promise.all([
     searchParams,
     enabled.exercises ? loadExercises(user) : null,
     enabled.fasting ? getFasting(user) : null,
+    enabled.medicines ? getMedicines(user) : null,
   ]);
   const raw = Array.isArray(params.tab) ? params.tab[0] : params.tab;
 
@@ -52,6 +53,7 @@ export default async function BodyPage({ searchParams }: PageProps<"/body">) {
   const scheduledToday: Record<BodyTab, boolean> = {
     exercises: exercisesActiveToday,
     fasting: fastingActiveToday,
+    medicines: enabled.medicines,
   };
   const { activeTabs, offDayTabs, initialTab } = resolveDayTabs(
     enabledTabs,
@@ -67,11 +69,13 @@ export default async function BodyPage({ searchParams }: PageProps<"/body">) {
   const scheduleLabels: Record<BodyTab, string> = {
     exercises: exercisesLabel,
     fasting: fasting?.scheduleLabel ?? "Every day",
+    medicines: "Every day",
   };
 
   const activeEnabled: BodyEnabled = {
     exercises: activeTabs.includes("exercises"),
     fasting: activeTabs.includes("fasting"),
+    medicines: activeTabs.includes("medicines"),
   };
 
   return (
@@ -93,12 +97,13 @@ export default async function BodyPage({ searchParams }: PageProps<"/body">) {
           scheduleLabels={scheduleLabels}
           exercises={exercises}
           fasting={fasting}
+          medicines={medicines}
         />
       ) : (
         <div className="border-border mx-auto max-w-md rounded-2xl border border-dashed px-6 py-14 text-center">
           <p className="font-display text-2xl">Body is switched off</p>
           <p className="text-muted-foreground mt-2 text-body">
-            Exercises and intermittent fasting can each be turned on in Settings, together or on their own.
+            Exercises, fasting and medicines can each be turned on in Settings, together or on their own.
           </p>
           <Button asChild className="mt-6 rounded-full">
             <Link href="/settings#body">
@@ -113,10 +118,19 @@ export default async function BodyPage({ searchParams }: PageProps<"/body">) {
 }
 
 function intro(enabled: BodyEnabled): string {
-  if (enabled.exercises && enabled.fasting) {
-    return "Your week of exercises, and the hours you eat in.";
+  const parts: string[] = [];
+  if (enabled.exercises) parts.push("your week of exercises");
+  if (enabled.fasting) parts.push("the hours you eat in");
+  if (enabled.medicines) parts.push("your daily medicines");
+  if (parts.length === 0) return "";
+  if (parts.length === 1) {
+    return enabled.fasting && !enabled.exercises && !enabled.medicines
+      ? "The hours you eat in, and the fasts between."
+      : `${parts[0][0].toUpperCase()}${parts[0].slice(1)}.`;
   }
-  return enabled.exercises ? "Your week of exercises." : "The hours you eat in, and the fasts between.";
+  const head = parts.slice(0, -1).join(", ");
+  const joined = `${head}, and ${parts[parts.length - 1]}`;
+  return `${joined[0].toUpperCase()}${joined.slice(1)}.`;
 }
 
 async function loadExercises(user: User): Promise<ExercisesData> {

@@ -150,10 +150,12 @@ type TaskDetail = {
 
 /** Every practice that's switched on in Settings, in the order the app lists them. */
 export function enabledPractices(user: User): FrogPractice[] {
+  const body = bodyEnabled(user);
   const on: Record<FrogPractice, boolean> = {
     ...mindEnabled(user),
     ...heartEnabled(user),
-    ...bodyEnabled(user),
+    exercises: body.exercises,
+    fasting: body.fasting,
     development: user.skillDevelopmentEnabled,
   };
   return FROG_PRACTICES.filter((practice) => on[practice]);

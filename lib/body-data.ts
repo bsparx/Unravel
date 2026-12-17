@@ -30,7 +30,11 @@ const HISTORY_DAYS = 90;
 const BAR_DAYS = 14;
 
 export function bodyEnabled(user: User): BodyEnabled {
-  return { exercises: user.bodyExercisesEnabled, fasting: user.bodyFastingEnabled };
+  return {
+    exercises: user.bodyExercisesEnabled,
+    fasting: user.bodyFastingEnabled,
+    medicines: user.bodyMedicinesEnabled,
+  };
 }
 
 /**

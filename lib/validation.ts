@@ -13,6 +13,13 @@ import { BEAT_MINUTES } from "@/lib/block-beats";
 import { CALENDAR_COLOR_NAMES } from "@/lib/calendar-colors";
 import { SHADOW_LAWS } from "@/lib/shadow-laws";
 import { MAX_FEEDBACK_LENGTH } from "@/lib/feedback";
+import {
+  MEDICINE_DOSE_MAX,
+  MEDICINE_FOOD_TIMINGS,
+  MEDICINE_NAME_MAX,
+  MEDICINE_NOTES_MAX,
+  MEDICINE_SLOTS,
+} from "@/lib/medicines";
 import type { HabitSlot } from "@/lib/generated/prisma/client";
 import { MONEY_COLOR_NAMES } from "@/lib/money-palette";
 import { parseMoneyToCents } from "@/lib/money";
@@ -688,6 +695,7 @@ export const settingsSchema = z.object({
   duaCount: practiceCount.default(3),
   bodyExercisesEnabled: z.coerce.boolean().default(true),
   bodyFastingEnabled: z.coerce.boolean().default(true),
+  bodyMedicinesEnabled: z.coerce.boolean().default(true),
   bodyExercisesSceneEnabled: z.coerce.boolean().default(true),
   bodyFastingSceneEnabled: z.coerce.boolean().default(true),
   endingSummaryEnabled: z.coerce.boolean().default(false),
@@ -1558,5 +1566,68 @@ export const devTopicsSchema = z.object({
   language: devLanguage,
   topics: z.array(devId).min(1).max(200),
   checked: z.enum(["true", "false"]),
+});
+
+// ---------------------------------------------------------------- medicines
+
+const medicineDose = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z
+    .string()
+    .trim()
+    .max(MEDICINE_DOSE_MAX, `Keep each dose under ${MEDICINE_DOSE_MAX} characters.`)
+    .nullable()
+    .default(null),
+);
+
+const medicineFields = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Give the medicine a name.")
+    .max(MEDICINE_NAME_MAX, `Keep the name under ${MEDICINE_NAME_MAX} characters.`),
+  morningDose: medicineDose,
+  afternoonDose: medicineDose,
+  nightDose: medicineDose,
+  foodTiming: z.enum(MEDICINE_FOOD_TIMINGS, {
+    message: "Choose before food, after food, or either.",
+  }).default("AFTER_FOOD"),
+  endDate: isoDate,
+  notes: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z
+      .string()
+      .trim()
+      .max(MEDICINE_NOTES_MAX, `Keep the note under ${MEDICINE_NOTES_MAX} characters.`)
+      .nullable()
+      .default(null),
+  ),
+});
+
+function requireAtLeastOneDose(
+  value: { morningDose: string | null; afternoonDose: string | null; nightDose: string | null },
+  ctx: z.RefinementCtx,
+) {
+  if (!value.morningDose && !value.afternoonDose && !value.nightDose) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["doses"],
+      message: "Enter at least one dose (morning, afternoon, or night).",
+    });
+  }
+}
+
+export const medicineSchema = medicineFields.superRefine(requireAtLeastOneDose);
+
+export const updateMedicineSchema = medicineFields
+  .extend({ id: cuid })
+  .superRefine(requireAtLeastOneDose);
+
+export const medicineIdSchema = z.object({ id: cuid });
+
+export const toggleMedicineDoseSchema = z.object({
+  medicineId: cuid,
+  slot: z.enum(MEDICINE_SLOTS),
+  taken: z.boolean(),
 });
 

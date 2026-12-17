@@ -111,6 +111,7 @@ export default async function SettingsPage() {
           duaCount: clampCount(user.duaCount),
           bodyExercisesEnabled: user.bodyExercisesEnabled,
           bodyFastingEnabled: user.bodyFastingEnabled,
+          bodyMedicinesEnabled: user.bodyMedicinesEnabled,
           bodyExercisesSceneEnabled: user.bodyExercisesSceneEnabled,
           bodyFastingSceneEnabled: user.bodyFastingSceneEnabled,
           skillDevelopmentEnabled: user.skillDevelopmentEnabled,

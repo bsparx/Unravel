@@ -11,6 +11,13 @@ import assert from "node:assert/strict";
 
 import { BODY_TABS, enabledBodyTabs } from "@/lib/body-tabs";
 import {
+  countTodayDoses,
+  currentMedicineSlot,
+  daysLeftLabel,
+  isMedicineActiveOn,
+  summarizeDoses,
+} from "@/lib/medicines";
+import {
   MEDITATIONS,
   breathAt,
   dhikrAt,
@@ -244,7 +251,7 @@ import {
 import { enabledSkillTabs } from "@/lib/skill-tabs";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
-import { reminderSchema, subscriptionSchema } from "@/lib/validation";
+import { reminderSchema, subscriptionSchema, medicineSchema, toggleMedicineDoseSchema } from "@/lib/validation";
 import {
   isRenewingSoon,
   monthlyCostCents,
@@ -4079,11 +4086,25 @@ check("fasting schemas and Body settings", () => {
     longBreakMinutes: "15", longBreakEvery: "4",
   });
   assert.equal(parsed.bodyExercisesEnabled, true);
+  assert.equal(parsed.bodyMedicinesEnabled, true);
   assert.equal(parsed.fastEatStart, 720);
   assert.equal(parsed.fastEatEnd, 1200);
-  assert.deepEqual(enabledBodyTabs({ exercises: true, fasting: true }), [...BODY_TABS]);
-  assert.deepEqual(enabledBodyTabs({ exercises: false, fasting: true }), ["fasting"]);
-  assert.deepEqual(enabledBodyTabs({ exercises: false, fasting: false }), []);
+  assert.deepEqual(
+    enabledBodyTabs({ exercises: true, fasting: true, medicines: true }),
+    [...BODY_TABS],
+  );
+  assert.deepEqual(
+    enabledBodyTabs({ exercises: false, fasting: true, medicines: false }),
+    ["fasting"],
+  );
+  assert.deepEqual(
+    enabledBodyTabs({ exercises: false, fasting: false, medicines: true }),
+    ["medicines"],
+  );
+  assert.deepEqual(
+    enabledBodyTabs({ exercises: false, fasting: false, medicines: false }),
+    [],
+  );
 });
 
 check("an Islamic fast belongs to the day whose Maghrib is still ahead", () => {
@@ -6417,6 +6438,84 @@ check("mantra validation enforces 1..5 items and custom text bounds", () => {
   assert.equal(
     customMantraSchema.parse({ text: "  I can   start again today.  " }).text,
     "I can start again today.",
+  );
+});
+
+check("medicines active range is inclusive of endDate and labels days left", () => {
+  const today = new Date("2026-12-17T00:00:00.000Z");
+  assert.equal(isMedicineActiveOn(new Date("2026-12-16T00:00:00.000Z"), today), false);
+  assert.equal(isMedicineActiveOn(new Date("2026-12-17T00:00:00.000Z"), today), true);
+  assert.equal(isMedicineActiveOn(new Date("2026-12-20T00:00:00.000Z"), today), true);
+  assert.equal(daysLeftLabel(new Date("2026-12-17T00:00:00.000Z"), today), "Last day");
+  assert.equal(daysLeftLabel(new Date("2026-12-18T00:00:00.000Z"), today), "1 day left");
+  assert.equal(daysLeftLabel(new Date("2026-12-20T00:00:00.000Z"), today), "3 days left");
+  assert.equal(currentMedicineSlot(8 * 60), "MORNING");
+  assert.equal(currentMedicineSlot(12 * 60), "AFTERNOON");
+  assert.equal(currentMedicineSlot(18 * 60), "NIGHT");
+});
+
+check("medicines dose counting ignores removed/unscheduled slots and summarizes cleanly", () => {
+  const summary = summarizeDoses({
+    morningDose: "1 tablet",
+    afternoonDose: null,
+    nightDose: "2 tsp",
+  });
+  assert.equal(summary, "Morning: 1 tablet · Night: 2 tsp");
+
+  const counts = countTodayDoses([
+    {
+      morningDose: "1 tablet",
+      afternoonDose: null,
+      nightDose: "2 tsp",
+      takenSlots: ["MORNING", "AFTERNOON"],
+    },
+    {
+      morningDose: null,
+      afternoonDose: "5 ml",
+      nightDose: null,
+      takenSlots: [],
+    },
+  ]);
+  assert.deepEqual(counts, { total: 3, taken: 1, remaining: 2 });
+});
+
+check("medicine validation requires a name, valid endDate, and at least one dose", () => {
+  assert.equal(
+    medicineSchema.safeParse({
+      name: "Amoxicillin",
+      morningDose: "1 capsule",
+      afternoonDose: "",
+      nightDose: "1 capsule",
+      foodTiming: "AFTER_FOOD",
+      endDate: "2026-12-24",
+    }).success,
+    true,
+  );
+  const noDose = medicineSchema.safeParse({
+    name: "Amoxicillin",
+    morningDose: "   ",
+    afternoonDose: "",
+    nightDose: "",
+    foodTiming: "BEFORE_FOOD",
+    endDate: "2026-12-24",
+  });
+  assert.equal(noDose.success, false);
+  assert.equal(
+    medicineSchema.safeParse({
+      name: " ",
+      morningDose: "1 tablet",
+      foodTiming: "AFTER_FOOD",
+      endDate: "2026-12-24",
+    }).success,
+    false,
+  );
+  assert.equal(
+    toggleMedicineDoseSchema.safeParse({
+      medicineId: "clx1234567890",
+      slot: "MORNING",
+      taken: true,
+    }).success,
+    true,
   );
 });
 

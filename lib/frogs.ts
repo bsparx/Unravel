@@ -20,7 +20,7 @@
  * is a missed day.
  */
 
-import { BODY_TABS, type BodyTab } from "@/lib/body-tabs";
+import { BODY_PRACTICE_TABS, type BodyPracticeTab } from "@/lib/body-tabs";
 import { HEART_TABS, type HeartTab } from "@/lib/heart-tabs";
 import { MIND_TABS, type MindTab } from "@/lib/mind-tabs";
 
@@ -31,12 +31,12 @@ import { MIND_TABS, type MindTab } from "@/lib/mind-tabs";
 export const MAX_FROGS = 20;
 
 /** A practice that can be a frog: every scene but the pond itself. */
-export type FrogPractice = MindTab | HeartTab | BodyTab | "development";
+export type FrogPractice = MindTab | HeartTab | BodyPracticeTab | "development";
 
 export const FROG_PRACTICES: readonly FrogPractice[] = [
   ...HEART_TABS,
   ...MIND_TABS,
-  ...BODY_TABS,
+  ...BODY_PRACTICE_TABS,
   "development",
 ];
 

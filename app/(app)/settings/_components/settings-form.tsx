@@ -64,6 +64,7 @@ export type SettingsValues = {
   duaCount: number;
   bodyExercisesEnabled: boolean;
   bodyFastingEnabled: boolean;
+  bodyMedicinesEnabled: boolean;
   bodyExercisesSceneEnabled: boolean;
   bodyFastingSceneEnabled: boolean;
   skillDevelopmentEnabled: boolean;
@@ -129,6 +130,7 @@ export function SettingsForm({
     values.bodyExercisesSceneEnabled,
   );
   const [fastingOn, setFastingOn] = useState(values.bodyFastingEnabled);
+  const [medicinesOn, setMedicinesOn] = useState(values.bodyMedicinesEnabled);
   const [fastingSceneOn, setFastingSceneOn] = useState(
     values.bodyFastingSceneEnabled,
   );
@@ -598,9 +600,9 @@ export function SettingsForm({
               Body <InfoTip term="body" />
             </h2>
             <p className="text-muted-foreground text-label">
-              Choose what appears on the Body page. With both off, Body leaves
-              the sidebar and the bottom bar. Your routine and your fasts are
-              kept when a section is switched off.
+              Choose what appears on the Body page. With all off, Body leaves
+              the sidebar and the bottom bar. Your routine, fasts and medicines
+              are kept when a section is switched off.
             </p>
           </div>
 
@@ -756,6 +758,16 @@ export function SettingsForm({
                   value={JSON.stringify(scheduleChoices["fastSchedule"] ?? values.fastingSchedule.choice)}
                 />
               )}
+            </div>
+
+            <div className="space-y-3">
+              <CheckboxField
+                id="bodyMedicinesEnabled"
+                label="Medicines"
+                hint="Track prescribed medicines with morning, afternoon and night doses, before or after food, and an end date. Shows a daily checklist until each course ends."
+                checked={medicinesOn}
+                onCheckedChange={setMedicinesOn}
+              />
             </div>
           </div>
         </section>

@@ -9,20 +9,24 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { FastingView } from "@/lib/body-data";
 import type { BodyTab } from "@/lib/body-tabs";
+import type { MedicinesView } from "@/lib/medicines-data";
 import { cn } from "@/lib/utils";
 
 import type { ExercisesData } from "../page";
 import { ExercisesView } from "./exercises-view";
 import { FastingPanel } from "./fasting-panel";
+import { MedicinesPanel } from "./medicines-panel";
 
 const LABELS: Record<BodyTab, string> = {
   exercises: "Exercises",
   fasting: "Fasting",
+  medicines: "Medicines",
 };
 
 const DOT_COLOURS: Record<BodyTab, string> = {
   exercises: "bg-[var(--grove-dot)]",
   fasting: "bg-[var(--orchard-dot)]",
+  medicines: "bg-[var(--grove-dot)]",
 };
 
 /**
@@ -37,6 +41,7 @@ export function BodyBoard({
   scheduleLabels,
   exercises,
   fasting,
+  medicines,
 }: {
   initialTab: BodyTab | null;
   activeTabs: BodyTab[];
@@ -44,12 +49,14 @@ export function BodyBoard({
   scheduleLabels: Record<BodyTab, string>;
   exercises: ExercisesData | null;
   fasting: FastingView | null;
+  medicines: MedicinesView | null;
 }) {
   const [tab, switchTab] = useUrlTab<BodyTab>(initialTab, activeTabs);
   const isViewingOffDay = tab !== null && offDayTabs.includes(tab);
   const doneToday: Record<BodyTab, boolean> = {
     exercises: Boolean(exercises?.tending.today),
     fasting: Boolean(fasting?.tending.today),
+    medicines: Boolean(medicines && medicines.totalDoses > 0 && medicines.remainingDoses === 0),
   };
   const showHeaderControls =
     activeTabs.length > 1 || (offDayTabs.length > 0 && (activeTabs.length > 0 || isViewingOffDay));
@@ -63,6 +70,10 @@ export function BodyBoard({
               {activeTabs.map((value) => {
                 const selected = tab === value;
                 const fastingRunning = value === "fasting" && Boolean(fasting?.open);
+                const medicinesLeft =
+                  value === "medicines" && medicines && medicines.remainingDoses > 0
+                    ? medicines.remainingDoses
+                    : 0;
                 const done = doneToday[value];
                 return (
                   <button
@@ -87,6 +98,21 @@ export function BodyBoard({
                         </TooltipTrigger>
                         <TooltipContent side="bottom">A fast is running</TooltipContent>
                       </Tooltip>
+                    ) : medicinesLeft > 0 ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="bg-primary/15 text-primary inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[11px] leading-4 font-semibold tabular-nums">
+                            {medicinesLeft}
+                            <span className="sr-only">
+                              {" "}
+                              {medicinesLeft === 1 ? "dose left today" : "doses left today"}
+                            </span>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom">
+                          {medicinesLeft} {medicinesLeft === 1 ? "dose" : "doses"} left today
+                        </TooltipContent>
+                      </Tooltip>
                     ) : done ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -97,7 +123,9 @@ export function BodyBoard({
                         <TooltipContent side="bottom">
                           {value === "exercises"
                             ? "Exercise checked off today"
-                            : "Fasted today"}
+                            : value === "fasting"
+                              ? "Fasted today"
+                              : "All medicines taken today"}
                         </TooltipContent>
                       </Tooltip>
                     ) : null}
@@ -146,6 +174,7 @@ export function BodyBoard({
           )}
           {tab === "exercises" && exercises && <ExercisesView {...exercises} />}
           {tab === "fasting" && fasting && <FastingPanel view={fasting} />}
+          {tab === "medicines" && medicines && <MedicinesPanel view={medicines} />}
         </section>
       )}
     </div>

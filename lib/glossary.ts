@@ -114,8 +114,13 @@ export const GLOSSARY = {
   },
   body: {
     title: "Body",
-    what: "Exercises and fasting on one page, each switchable (along with their scenes) in Settings. Exercises is your corrective week where checking off even one exercise counts the day; Fasting is your eating window, schedule and log of real fasts.",
-    why: "Moving and fasting are the two rhythms the body asks for. Rest and off-schedule days hold your scenes steady without penalty.",
+    what: "Exercises, fasting and medicines on one page, each switchable in Settings. Exercises is your corrective week where checking off even one exercise counts the day; Fasting is your eating window, schedule and log of real fasts; Medicines is your daily checklist for active prescriptions.",
+    why: "Moving, fasting and keeping up with prescribed care live together here. Rest and off-schedule days hold your scenes steady without penalty.",
+  },
+  medicines: {
+    title: "Medicines",
+    what: "Add each prescribed medicine with its morning, afternoon and night dose (tablets, teaspoons, ml — whatever it is), whether to take it before or after food, and the last day of the course. Each day until that date passes, it sits in your checklist to tick off.",
+    why: "Once the final day is over, it moves cleanly into Finished so only what you still need to take stays in front of you.",
   },
   fasting: {
     title: "Fasting",
