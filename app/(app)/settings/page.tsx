@@ -116,6 +116,7 @@ export default async function SettingsPage() {
           bodyFastingSceneEnabled: user.bodyFastingSceneEnabled,
           skillDevelopmentEnabled: user.skillDevelopmentEnabled,
           skillFrogEnabled: user.skillFrogEnabled,
+          skillCookingEnabled: user.skillCookingEnabled,
           endingSummaryEnabled: user.endingSummaryEnabled,
           frogAtClose: user.frogAtClose,
           statsWindowDays: normalizeStatsWindowDays(user.statsWindowDays),

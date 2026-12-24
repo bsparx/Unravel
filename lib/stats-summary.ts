@@ -149,7 +149,7 @@ export function resolveStatsWindow(
   };
 }
 
-export type TrackableGroup = "habit" | "mind" | "heart" | "skills";
+export type TrackableGroup = "habit" | "mind" | "heart" | "body" | "skills";
 
 export type TrackableItem = {
   id: string;
@@ -253,7 +253,7 @@ export type StatsOverview = {
   todayISO: string;
   /** Whether the user currently has Ending Summary enabled in Settings. */
   endingSummaryEnabled: boolean;
-  /** All active habits + Settings-enabled Mind & Heart practices, in display order. */
+  /** All active habits + Settings-enabled Mind/Heart/Body/Skills practices, in display order. */
   items: TrackableItem[];
   /** Dense series of `windowDays` days, oldest first. */
   days: StatsDayRecord[];
@@ -282,6 +282,7 @@ export const SKILL_PRACTICE_LABELS: Record<SkillTab, string> = {
 
 export const mindItemId = (tab: MindTab): string => `mind:${tab}`;
 export const heartItemId = (tab: HeartTab): string => `heart:${tab}`;
+export const BODY_EXERCISES_ITEM_ID = "body:exercises";
 export const skillItemId = (tab: SkillTab): string => `skills:${tab}`;
 export const ENDING_SUMMARY_ITEM_ID = "habit:ending-summary";
 

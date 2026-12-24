@@ -10,9 +10,10 @@ import {
   nextModule,
   type DevLanguageKey,
 } from "@/lib/dev-roadmaps";
+import type { CookingView } from "@/lib/cooking-data";
 import type { FrogView } from "@/lib/frogs-data";
 import { practiceSchedule, schedulePredicate } from "@/lib/practice-schedule";
-import type { SkillEnabled, SkillTab } from "@/lib/skill-tabs";
+import type { SkillBoardTab, SkillToggles } from "@/lib/skill-tabs";
 import { historySince, tend, type Tending } from "@/lib/tending";
 
 /** The most notes the Development tab's journal shows. */
@@ -60,16 +61,18 @@ export type DevelopmentView = {
 
 /** Everything /skills shows: enabled flags, schedule labels, and one view per skill tab. */
 export type SkillsView = {
-  enabled: SkillEnabled;
-  scheduleLabels: Record<SkillTab, string>;
+  enabled: SkillToggles;
+  scheduleLabels: Record<SkillBoardTab, string>;
   development: DevelopmentView;
   frog: FrogView;
+  cooking: CookingView;
 };
 
-export function skillsEnabled(user: User): SkillEnabled {
+export function skillsEnabled(user: User): SkillToggles {
   return {
     development: user.skillDevelopmentEnabled,
     frog: user.skillFrogEnabled,
+    cooking: user.skillCookingEnabled,
   };
 }
 

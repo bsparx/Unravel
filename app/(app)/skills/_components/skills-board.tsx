@@ -8,44 +8,52 @@ import {
   useUrlTab,
   type TabDot,
 } from "@/components/section-tabs";
-import type { SkillTab } from "@/lib/skill-tabs";
+import type { SkillBoardTab } from "@/lib/skill-tabs";
 import type { SkillsView } from "@/lib/skills-data";
 
+import { CookingPanel } from "./cooking-panel";
 import { DevelopmentPanel } from "./development-panel";
 import { FrogPanel } from "./frog-panel";
 
-const LABELS: Record<SkillTab, string> = {
+const LABELS: Record<SkillBoardTab, string> = {
   development: "Development",
   frog: "Eating the Frog",
+  cooking: "Cooking",
 };
 
-// What each tab's dot says, done or not yet.
-const DOT: Record<SkillTab, TabDot> = {
-  development: {
-    colour: "bg-[var(--station-dot)]",
-    done: "You've noted something today",
-    not: "Nothing noted yet today",
-    srDone: "(noted today)",
-    srNot: "(not yet today)",
-  },
-  frog: {
-    colour: "bg-[var(--pond-dot)]",
-    done: "Every frog eaten today",
-    not: "A frog still to eat",
-    srDone: "(every frog eaten today)",
-    srNot: "(not yet today)",
-  },
+// What each tab's dot says, done or not yet. Cooking is a recipe book rather
+// than a daily practice, so it carries no dot.
+const DEV_DOT: TabDot = {
+  colour: "bg-[var(--station-dot)]",
+  done: "You've noted something today",
+  not: "Nothing noted yet today",
+  srDone: "(noted today)",
+  srNot: "(not yet today)",
 };
 
-const DOT_COLOURS: Record<SkillTab, string> = {
-  development: DOT.development.colour,
-  frog: DOT.frog.colour,
+const FROG_DOT: TabDot = {
+  colour: "bg-[var(--pond-dot)]",
+  done: "Every frog eaten today",
+  not: "A frog still to eat",
+  srDone: "(every frog eaten today)",
+  srNot: "(not yet today)",
+};
+
+const DOT: Partial<Record<SkillBoardTab, TabDot>> = {
+  development: DEV_DOT,
+  frog: FROG_DOT,
+};
+
+const DOT_COLOURS: Partial<Record<SkillBoardTab, string>> = {
+  development: DEV_DOT.colour,
+  frog: FROG_DOT.colour,
 };
 
 /**
- * /skills: one tab per skill being cultivated, each with its own scene.
- * Development is the first, Eating the Frog the second; a new skill is a
- * tab here, a key in lib/skill-tabs.ts, and a panel.
+ * /skills: one tab per skill being cultivated. Development and Eating the
+ * Frog each keep a scene and a daily practice; Cooking is a recipe book that
+ * is always open while switched on. A new skill is a tab here, a key in
+ * lib/skill-tabs.ts, and a panel.
  */
 export function SkillsBoard({
   initialTab,
@@ -53,17 +61,18 @@ export function SkillsBoard({
   offDayTabs,
   view,
 }: {
-  initialTab: SkillTab | null;
-  activeTabs: SkillTab[];
-  offDayTabs: SkillTab[];
+  initialTab: SkillBoardTab | null;
+  activeTabs: SkillBoardTab[];
+  offDayTabs: SkillBoardTab[];
   view: SkillsView;
 }) {
-  const [tab, switchTab] = useUrlTab<SkillTab>(initialTab, activeTabs);
+  const [tab, switchTab] = useUrlTab<SkillBoardTab>(initialTab, activeTabs);
   const isViewingOffDay = tab !== null && offDayTabs.includes(tab);
 
-  const doneToday: Record<SkillTab, boolean> = {
+  const doneToday: Record<SkillBoardTab, boolean> = {
     development: view.development.tending.today,
     frog: view.frog.tending.today,
+    cooking: false,
   };
 
   return (
@@ -115,6 +124,7 @@ export function SkillsBoard({
           )}
           {tab === "development" && <DevelopmentPanel view={view.development} />}
           {tab === "frog" && <FrogPanel view={view.frog} />}
+          {tab === "cooking" && <CookingPanel view={view.cooking} />}
         </section>
       )}
     </div>

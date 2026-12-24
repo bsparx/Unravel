@@ -69,6 +69,7 @@ export type SettingsValues = {
   bodyFastingSceneEnabled: boolean;
   skillDevelopmentEnabled: boolean;
   skillFrogEnabled: boolean;
+  skillCookingEnabled: boolean;
   endingSummaryEnabled: boolean;
   frogAtClose: boolean;
   statsWindowDays: StatsWindowDays;
@@ -187,6 +188,7 @@ export function SettingsForm({
   const [recitationOn, setRecitationOn] = useState(values.heartRecitationEnabled);
   const [skillDevelopmentOn, setSkillDevelopmentOn] = useState(values.skillDevelopmentEnabled);
   const [skillFrogOn, setSkillFrogOn] = useState(values.skillFrogEnabled);
+  const [skillCookingOn, setSkillCookingOn] = useState(values.skillCookingEnabled);
   const [frogAtClose, setFrogAtClose] = useState(values.frogAtClose);
 
   const error = (field: string) =>
@@ -778,9 +780,10 @@ export function SettingsForm({
               Skills <InfoTip term="skills" />
             </h2>
             <p className="text-muted-foreground text-label">
-              Choose which skills appear on the Skills page and when each one is
-              scheduled. With both off, Skills leaves the sidebar. Your notes,
-              roadmaps and frog history are kept when a skill is switched off.
+              Choose which skills appear on the Skills page and when each daily
+              practice is scheduled. With all three off, Skills leaves the
+              sidebar. Your notes, roadmaps, recipes and frog history are kept
+              when something is switched off.
             </p>
           </div>
 
@@ -836,6 +839,16 @@ export function SettingsForm({
               ) : (
                 <input type="hidden" name="frogAtClose" value={String(frogAtClose)} />
               )}
+            </div>
+
+            <div id="cooking" className="scroll-mt-8 space-y-3">
+              <CheckboxField
+                id="skillCookingEnabled"
+                label="Cooking"
+                hint="Your recipe book: keep recipes with their ingredients and how long each one takes. Recipes are kept when Cooking is switched off."
+                checked={skillCookingOn}
+                onCheckedChange={setSkillCookingOn}
+              />
             </div>
           </div>
         </section>

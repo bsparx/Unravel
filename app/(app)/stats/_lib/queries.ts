@@ -36,10 +36,16 @@ import {
   recitationPracticeSeconds,
   woopPracticeSeconds,
 } from "@/lib/practice-time";
-import { practiceSchedule, describeSchedule, isScheduledOn } from "@/lib/practice-schedule";
+import {
+  describeSchedule,
+  exercisesSchedule,
+  isScheduledOn,
+  practiceSchedule,
+} from "@/lib/practice-schedule";
 import { pagesRead } from "@/lib/reading";
 import { describeRecurrence, isDueOn } from "@/lib/recurrence";
 import {
+  BODY_EXERCISES_ITEM_ID,
   ENDING_SUMMARY_ITEM_ID,
   HEART_PRACTICE_LABELS,
   MIND_PRACTICE_LABELS,
@@ -86,6 +92,7 @@ export async function getStatsRange(
 
   const mind = mindEnabled(user);
   const heart = heartEnabled(user);
+  const bodyExercises = user.bodyExercisesEnabled;
   const skills = skillsEnabled(user);
   const enabledMind = MIND_TABS.filter((tab) => mind[tab]);
   const enabledHeart = enabledHeartTabs(heart);
@@ -112,6 +119,8 @@ export async function getStatsRange(
     devLogs,
     frogRows,
     endingSummaries,
+    exerciseRoutine,
+    exerciseCheckoffs,
   ] = await Promise.all([
     prisma.task.findMany({
       where: { userId: user.id, type: "HABIT", archivedAt: null },
@@ -297,6 +306,23 @@ export async function getStatsRange(
         createdAt: true,
       },
     }),
+
+    bodyExercises
+      ? prisma.exerciseRoutine.findFirst({
+          where: { userId: user.id },
+          select: { daysOfWeek: true },
+        })
+      : Promise.resolve(null),
+
+    bodyExercises
+      ? prisma.exerciseCheckoff.findMany({
+          where: {
+            userId: user.id,
+            date: { gte: from, lte: to },
+          },
+          select: { date: true, createdAt: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   // ---- formatters ----------------------------------------------------------
@@ -337,6 +363,10 @@ export async function getStatsRange(
   // ---- catalog of trackable items -----------------------------------------
 
   const activeHabits = habits.filter((h) => h.recurrence !== null);
+  const bodySchedule = exercisesSchedule(
+    user,
+    exerciseRoutine?.daysOfWeek ?? [],
+  );
 
   const items: TrackableItem[] = [
     ...activeHabits.map((h) => ({
@@ -376,6 +406,20 @@ export async function getStatsRange(
           : describeSchedule(practiceSchedule(user, tab)),
       timeHint: HEART_TIME_HINTS[tab],
     })),
+    ...(bodyExercises
+      ? [
+          {
+            id: BODY_EXERCISES_ITEM_ID,
+            group: "body" as const,
+            title: "Exercises",
+            scheduleLabel:
+              user.bodyExercisesScheduleMode !== "alternating" &&
+              (exerciseRoutine?.daysOfWeek.length ?? 0) === 0
+                ? "Routine days"
+                : describeSchedule(bodySchedule),
+          },
+        ]
+      : []),
     ...enabledSkills.map((tab) => ({
       id: skillItemId(tab),
       group: "skills" as const,
@@ -470,6 +514,18 @@ export async function getStatsRange(
       };
     }
     if (frog) frogsByDay.set(iso, [...(frogsByDay.get(iso) ?? []), frog]);
+  }
+
+  const exercisesByDay = new Map<
+    string,
+    { count: number; firstAt: Date | null }
+  >();
+  for (const row of exerciseCheckoffs) {
+    const iso = toISODate(row.date);
+    const cur = exercisesByDay.get(iso) ?? { count: 0, firstAt: null };
+    cur.count += 1;
+    cur.firstAt = pickEarliest(cur.firstAt, row.createdAt, iso);
+    exercisesByDay.set(iso, cur);
   }
 
   // ---- index Mind & Heart completions by day ------------------------------
@@ -992,7 +1048,35 @@ export async function getStatsRange(
       };
     }
 
-    // 5. Ending summary habit (when toggled on in Settings)
+    // 5. Body exercises (Settings-enabled only). The routine's selected days —
+    // or the alternating run — decide what's owed; checking off at least one
+    // exercise marks the day done, matching /body.
+    if (bodyExercises) {
+      const id = BODY_EXERCISES_ITEM_ID;
+      const scheduled = isScheduledOn(bodySchedule, date);
+      const entry = exercisesByDay.get(iso);
+      const count = entry?.count ?? 0;
+      const done = count > 0;
+
+      dayItems[id] = {
+        itemId: id,
+        status: !scheduled
+          ? done
+            ? "bonus"
+            : "inactive"
+          : done
+            ? "done"
+            : isToday
+              ? "open"
+              : "missed",
+        detail: done
+          ? `${count} ${count === 1 ? "exercise" : "exercises"}`
+          : null,
+        ...(done ? timeFields(entry?.firstAt ?? null) : {}),
+      };
+    }
+
+    // 6. Ending summary habit (when toggled on in Settings)
     const summaryEntry = endingSummaryByDay.get(iso);
     if (user.endingSummaryEnabled) {
       if (summaryEntry) {

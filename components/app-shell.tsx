@@ -124,7 +124,7 @@ export function AppShell({
   heartEnabled?: boolean;
   /** Likewise Body, with both exercises and fasting off. */
   bodyEnabled?: boolean;
-  /** Likewise Skills, with both development and eating the frog off. */
+  /** Likewise Skills, with Development, Eating the Frog and Cooking all off. */
   skillsEnabled?: boolean;
   /** Read from the sidebar_state cookie so the choice survives reloads. */
   defaultOpen?: boolean;

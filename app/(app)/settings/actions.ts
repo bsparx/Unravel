@@ -74,6 +74,7 @@ export async function updateSettings(
     "bodyFastingSceneEnabled",
     "skillDevelopmentEnabled",
     "skillFrogEnabled",
+    "skillCookingEnabled",
     "endingSummaryEnabled",
     "frogAtClose",
   ]) {
@@ -211,6 +212,7 @@ export async function updateSettings(
       bodyFastingSceneEnabled: input.bodyFastingSceneEnabled,
       skillDevelopmentEnabled: input.skillDevelopmentEnabled,
       skillFrogEnabled: input.skillFrogEnabled,
+      skillCookingEnabled: input.skillCookingEnabled,
       endingSummaryEnabled: input.endingSummaryEnabled,
       frogAtClose: input.frogAtClose,
       statsWindowDays: input.statsWindowDays,

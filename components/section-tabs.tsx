@@ -61,7 +61,7 @@ export function SectionTabs<T extends string>({
   value: T | null;
   onChange: (tab: T) => void;
   labels: Record<T, string>;
-  dots: Record<T, TabDot>;
+  dots: Partial<Record<T, TabDot>>;
   doneToday: Record<T, boolean>;
 }) {
   const selectedTab = useRef<HTMLButtonElement>(null);
@@ -95,14 +95,16 @@ export function SectionTabs<T extends string>({
               )}
             >
               {labels[tab]}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className={cn("size-1.5 rounded-full", done ? dot.colour : "border-muted-foreground/50 border")}>
-                    <span className="sr-only">{done ? dot.srDone : dot.srNot}</span>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{done ? dot.done : dot.not}</TooltipContent>
-              </Tooltip>
+              {dot && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className={cn("size-1.5 rounded-full", done ? dot.colour : "border-muted-foreground/50 border")}>
+                      <span className="sr-only">{done ? dot.srDone : dot.srNot}</span>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{done ? dot.done : dot.not}</TooltipContent>
+                </Tooltip>
+              )}
             </button>
           );
         })}

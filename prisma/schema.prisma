@@ -431,12 +431,13 @@ model User {
   // The Ubuntu desktop companion keeps its own fixed 14-day view.
   statsWindowDays Int @default(7)
 
-  // Skills. Development and Eating the Frog, each switchable and schedulable
-  // like Mind and Heart; with both off, Skills leaves the sidebar.
+  // Skills. Development, Eating the Frog and Cooking, each switchable like
+  // Mind and Heart; with all three off, Skills leaves the sidebar.
   skillDevelopmentEnabled  Boolean @default(true)
   skillDevelopmentSchedule Json?
   skillFrogEnabled         Boolean @default(true)
   skillFrogSchedule        Json?
+  skillCookingEnabled      Boolean @default(true)
 
   // Eating the Frog (Skills): whether the close of the day asks for
   // tomorrow's frogs; off, they're chosen on the day itself. How many a day
@@ -487,6 +488,7 @@ model User {
   devLogs             DevLog[]
   devTopicChecks      DevTopicCheck[]
   frogs               Frog[]
+  recipes             Recipe[]
 }
 
 // ---------------------------------------------------------------- lists
@@ -2027,6 +2029,45 @@ model DevTopicCheck {
   createdAt DateTime @default(now())
 
   @@unique([userId, topicId])
+}
+
+/// A recipe kept in the Cooking skill (/skills): a title, a short note, how
+/// long it takes in minutes, and an optional method. Ingredients live in their
+/// own ordered rows so the recipe reads as a list, not a wall of text.
+model Recipe {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String?
+  /// Total time in minutes, from start to plate.
+  minutes     Int
+  /// Free text, one step per line. Null when the recipe only lists ingredients.
+  method      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ingredients RecipeIngredient[]
+
+  @@index([userId, title])
+}
+
+/// One line of a recipe's ingredients, in cooking order. Free text
+/// ("2 cups flour") rather than split quantity and unit: that is how recipes
+/// are written down, and it keeps the editor to one field per line.
+model RecipeIngredient {
+  id       String @id @default(cuid())
+  recipeId String
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  label    String
+  position Int    @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([recipeId, position])
 }
 
 // ---------------------------------------------------------------- eating the frog

@@ -13,6 +13,7 @@ import {
   devTopicsSchema,
   fieldErrorsFrom,
   formValues,
+  recipeSchema,
 } from "@/lib/validation";
 
 const invalid = (error: Parameters<typeof fieldErrorsFrom>[0]): ActionState => {
@@ -29,6 +30,11 @@ const refresh = (language?: string) => {
   revalidatePath("/stats");
   revalidatePath("/close");
   if (language) revalidatePath(`/skills/development/${language}`);
+};
+
+const refreshCooking = (recipeId?: string) => {
+  revalidatePath("/skills");
+  if (recipeId) revalidatePath(`/skills/cooking/${recipeId}`);
 };
 
 /**
@@ -96,6 +102,72 @@ export async function saveDevLog(formData: FormData): Promise<SaveDevLogState> {
 
   refresh(language);
   return { status: "success", id: saved };
+}
+
+/**
+ * Add or edit a recipe and replace its ordered ingredient lines. An edit
+ * drops the old lines and writes the new list, in one transaction, so a
+ * reorder never leaves stale rows behind.
+ */
+export async function saveRecipe(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = recipeSchema.safeParse(formValues(formData));
+  if (!parsed.success) return invalid(parsed.error);
+
+  const { id, title, description, minutes, ingredients, method } = parsed.data;
+  const fields = {
+    title,
+    description: description ?? null,
+    minutes,
+    method: method ?? null,
+  };
+
+  let saved: string;
+  if (id) {
+    const existing = await prisma.recipe.findFirst({
+      where: { id, userId: user.id },
+      select: { id: true },
+    });
+    if (!existing) return { status: "error", message: "That recipe no longer exists." };
+    await prisma.$transaction([
+      prisma.recipe.update({ where: { id }, data: fields }),
+      prisma.recipeIngredient.deleteMany({ where: { recipeId: id } }),
+      prisma.recipeIngredient.createMany({
+        data: ingredients.map((label, position) => ({ recipeId: id, label, position })),
+      }),
+    ]);
+    saved = id;
+  } else {
+    const created = await prisma.recipe.create({
+      data: {
+        userId: user.id,
+        ...fields,
+        ingredients: {
+          create: ingredients.map((label, position) => ({ label, position })),
+        },
+      },
+      select: { id: true },
+    });
+    saved = created.id;
+  }
+
+  refreshCooking(saved);
+  return { status: "success", message: id ? "Recipe updated." : "Recipe saved." };
+}
+
+export async function deleteRecipe(id: string): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = cuid.safeParse(id);
+  if (!parsed.success) return { status: "error", message: "That recipe no longer exists." };
+  const { count } = await prisma.recipe.deleteMany({
+    where: { id: parsed.data, userId: user.id },
+  });
+  if (count === 0) return { status: "error", message: "That recipe no longer exists." };
+  refreshCooking(parsed.data);
+  return { status: "success", message: "Recipe removed." };
 }
 
 export async function deleteDevLog(id: string): Promise<ActionState> {

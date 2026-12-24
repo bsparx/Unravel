@@ -10,6 +10,7 @@ import {
   Circle,
   Clock,
   Compass,
+  Dumbbell,
   GraduationCap,
   HandHeart,
   Minus,
@@ -80,6 +81,7 @@ export function DayDetailSheet({
   const habitItems = selectedItems.filter((item) => item.group === "habit");
   const mindItems = selectedItems.filter((item) => item.group === "mind");
   const heartItems = selectedItems.filter((item) => item.group === "heart");
+  const bodyItems = selectedItems.filter((item) => item.group === "body");
   const skillsItems = selectedItems.filter((item) => item.group === "skills");
 
   const practiceTimeEntries = selectedItems
@@ -104,6 +106,7 @@ export function DayDetailSheet({
   const habits = partitionDayItems(habitItems, day.items);
   const mind = partitionDayItems(mindItems, day.items);
   const heart = partitionDayItems(heartItems, day.items);
+  const body = partitionDayItems(bodyItems, day.items);
   const skills = partitionDayItems(skillsItems, day.items);
 
   const hasAnyVisibleQuota =
@@ -113,6 +116,8 @@ export function DayDetailSheet({
     mind.bonus.length > 0 ||
     heart.active.length > 0 ||
     heart.bonus.length > 0 ||
+    body.active.length > 0 ||
+    body.bonus.length > 0 ||
     skills.active.length > 0 ||
     skills.bonus.length > 0;
 
@@ -167,8 +172,8 @@ export function DayDetailSheet({
             {day.fullLabel}
           </SheetTitle>
           <SheetDescription className="sr-only">
-            Habits, mind and heart practices, and productive time logged on{" "}
-            {day.fullLabel}.
+            Habits, mind, heart, body and skills practices, and productive time
+            logged on {day.fullLabel}.
           </SheetDescription>
         </SheetHeader>
 
@@ -379,6 +384,17 @@ export function DayDetailSheet({
               label="Heart"
               active={heart.active}
               bonus={heart.bonus}
+              dayItems={day.items}
+            />
+          )}
+
+          {/* Body section — only Body practices active (or done as bonus) on this day */}
+          {(body.active.length > 0 || body.bonus.length > 0) && (
+            <GroupSection
+              icon={Dumbbell}
+              label="Body"
+              active={body.active}
+              bonus={body.bonus}
               dayItems={day.items}
             />
           )}

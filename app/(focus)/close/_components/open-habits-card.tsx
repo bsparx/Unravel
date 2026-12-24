@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   CircleDashed,
+  Dumbbell,
   GraduationCap,
   HandHeart,
   PenLine,
@@ -29,6 +30,7 @@ import { saveMissedNotes } from "../actions";
 function groupIcon(group: TrackableGroup) {
   if (group === "mind") return Brain;
   if (group === "heart") return HandHeart;
+  if (group === "body") return Dumbbell;
   if (group === "skills") return GraduationCap;
   return Repeat;
 }

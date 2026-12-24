@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Dumbbell,
   GraduationCap,
   HandHeart,
   List,
@@ -109,7 +110,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
           <h1 className="font-display text-display">Statistics</h1>
           <p className="mt-1 text-label text-muted-foreground">
             {data.isLatest
-              ? `${labels.latest} of habits, mind, heart, skills, and productive time.`
+              ? `${labels.latest} of habits, mind, heart, body, skills, and productive time.`
               : `${data.windowLabel} — tap any day for details.`}
           </p>
         </div>
@@ -190,7 +191,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
             {selectedIds.size === 0 ? (
               "Select habits or practices above to track them here."
             ) : rangeSummary.active === 0 ? (
-              `No selected habits were active in ${labels.period}.`
+              `No selected items were active in ${labels.period}.`
             ) : (
               <>
                 {data.isLatest && rangeSummary.todayActive > 0 && (
@@ -368,7 +369,7 @@ export function StatsDashboard({ data }: { data: StatsOverview }) {
                           aria-label={`${day.fullLabel}: ${
                             s.active > 0
                               ? `${s.done} of ${s.active} done`
-                              : "no habits active"
+                              : "no items active"
                           }, ${
                             s.firstTime ? `first habit at ${s.firstTime}, ` : ""
                           }${
@@ -678,7 +679,7 @@ function DayRowsList({
                   </>
                 ) : (
                   <span className="text-micro text-muted-foreground">
-                    No habits active
+                    No items active
                   </span>
                 )}
               </div>
@@ -772,6 +773,12 @@ function ItemSelectorPopover({
         label: "Heart",
         icon: HandHeart,
         items: items.filter((item) => item.group === "heart"),
+      },
+      {
+        key: "body" as const,
+        label: "Body",
+        icon: Dumbbell,
+        items: items.filter((item) => item.group === "body"),
       },
       {
         key: "skills" as const,

@@ -174,13 +174,18 @@ export const GLOSSARY = {
   },
   skills: {
     title: "Skills",
-    what: "The skills you're cultivating, one tab each. Development: a little coding, or something new learned, every day. Eating the Frog: the things that matter most, done before anything else. More skills can join them later.",
-    why: "A skill grows from small, regular practice far more than from the odd long weekend. Each one keeps a scene, so showing up is something you can see.",
+    what: "The skills you're cultivating, one tab each. Development: a little coding, or something new learned, every day. Eating the Frog: the things that matter most, done before anything else. Cooking: a recipe book with ingredients and times for each recipe.",
+    why: "Development and Eating the Frog keep a scene so showing up is something you can see. Cooking keeps your recipes close, so the ingredients and time are there when you start to cook.",
   },
   development: {
     title: "Development",
     what: "Each day, pick a language and write down one thing you learned or built in it, filed under a module of its roadmap if it belongs to one. Every language has a roadmap from the first variable to entry-level job skills; cross topics off as you cover them, with or without a note.",
     why: "Writing it down is what makes it stick, and the notes become your own reference. The station gets a new part every day you learn something.",
+  },
+  cooking: {
+    title: "Cooking",
+    what: "A recipe book kept beside your skills. Each recipe holds its ingredients, how long it takes, and an optional method written one step per line. Search the list by recipe name or ingredient when you're deciding what to cook.",
+    why: "Recipes you cook often are easier to keep than to remember. One place for the ingredients and time saves hunting through notes when you're hungry.",
   },
 } as const satisfies Record<string, { title: string; what: string; why: string }>;
 

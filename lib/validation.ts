@@ -75,6 +75,15 @@ import {
   READING_QUOTE_MAX,
   isBookCover,
 } from "@/lib/reading";
+import {
+  RECIPE_DESCRIPTION_MAX,
+  RECIPE_INGREDIENT_MAX,
+  RECIPE_MAX_INGREDIENTS,
+  RECIPE_METHOD_MAX,
+  RECIPE_MINUTES_MAX,
+  RECIPE_MINUTES_MIN,
+  RECIPE_TITLE_MAX,
+} from "@/lib/cooking";
 import { DEV_LANGUAGE_KEYS, DEV_NOTE_MAX } from "@/lib/dev-roadmaps";
 
 export const cuid = z.string().min(1).max(64);
@@ -683,6 +692,7 @@ export const settingsSchema = z.object({
   skillDevelopmentSchedule: practiceScheduleField,
   skillFrogEnabled: z.coerce.boolean().default(true),
   skillFrogSchedule: practiceScheduleField,
+  skillCookingEnabled: z.coerce.boolean().default(true),
   gratitudeTemplate: z
     .string()
     .refine((id) => findTemplate("gratitude", id) !== null, "Pick a gratitude template.")
@@ -1566,6 +1576,72 @@ export const devTopicsSchema = z.object({
   language: devLanguage,
   topics: z.array(devId).min(1).max(200),
   checked: z.enum(["true", "false"]),
+});
+
+/**
+ * Ingredients travel as one JSON list rather than parallel inputs so the
+ * order is unambiguous. Blank rows are dropped; a recipe still needs at least
+ * one line to cook from.
+ */
+const recipeIngredientsField = z.preprocess(
+  (value) => {
+    let parsed: unknown = value;
+    if (typeof value === "string") {
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  },
+  z
+    .array(
+      z
+        .string()
+        .max(RECIPE_INGREDIENT_MAX, `Keep each ingredient under ${RECIPE_INGREDIENT_MAX} characters.`),
+    )
+    .min(1, "Add at least one ingredient.")
+    .max(RECIPE_MAX_INGREDIENTS, `Up to ${RECIPE_MAX_INGREDIENTS} ingredients.`),
+);
+
+/** Optional recipe prose: whitespace-only input is the same as leaving it blank. */
+const optionalRecipeText = (max: number, message: string) =>
+  z.preprocess(
+    (value) => {
+      if (typeof value !== "string") return value === null ? undefined : value;
+      const trimmed = value.trim();
+      return trimmed.length === 0 ? undefined : trimmed;
+    },
+    z.string().max(max, message).optional(),
+  );
+
+/** One recipe kept in the Cooking skill. */
+export const recipeSchema = z.object({
+  id: emptyToUndefined(cuid),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Give the recipe a name.")
+    .max(RECIPE_TITLE_MAX, `Keep the name under ${RECIPE_TITLE_MAX} characters.`),
+  description: optionalRecipeText(
+    RECIPE_DESCRIPTION_MAX,
+    `Keep the note under ${RECIPE_DESCRIPTION_MAX} characters.`,
+  ),
+  minutes: z.coerce
+    .number("Enter how long it takes.")
+    .int("Whole minutes, please.")
+    .min(RECIPE_MINUTES_MIN, "At least a minute.")
+    .max(RECIPE_MINUTES_MAX, "Keep it under a week."),
+  ingredients: recipeIngredientsField,
+  method: optionalRecipeText(
+    RECIPE_METHOD_MAX,
+    `Keep the method under ${RECIPE_METHOD_MAX.toLocaleString("en-GB")} characters.`,
+  ),
 });
 
 // ---------------------------------------------------------------- medicines

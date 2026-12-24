@@ -19,6 +19,8 @@ import { autoDayTypes, generateRoutine } from "@/lib/exercise-routine";
 
 function revalidateExercises() {
   revalidatePath("/body");
+  revalidatePath("/stats");
+  revalidatePath("/close");
 }
 
 /** What the generator reads from each catalog exercise. */

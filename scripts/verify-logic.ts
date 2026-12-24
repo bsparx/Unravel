@@ -248,10 +248,11 @@ import {
   partitionDayItems,
   skillItemId,
 } from "@/lib/stats-summary";
-import { enabledSkillTabs } from "@/lib/skill-tabs";
+import { enabledSkillBoardTabs, enabledSkillTabs } from "@/lib/skill-tabs";
+import { formatMinutes, methodSteps, recipeMatchesQuery } from "@/lib/cooking";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
-import { reminderSchema, subscriptionSchema, medicineSchema, toggleMedicineDoseSchema } from "@/lib/validation";
+import { reminderSchema, subscriptionSchema, medicineSchema, toggleMedicineDoseSchema, recipeSchema } from "@/lib/validation";
 import {
   isRenewingSoon,
   monthlyCostCents,
@@ -426,6 +427,7 @@ import {
   toTimerMode,
 } from "@/lib/timer-url";
 import {
+  BODY_EXERCISES_ITEM_ID,
   calendarWeeks,
   completionLevel,
   DEFAULT_STATS_WINDOW_DAYS,
@@ -5837,11 +5839,25 @@ check("exercises alternating anchor stays pinned across days rather than shiftin
     isScheduledOnISO(legacy, "2026-12-14"),
     isScheduledOnISO(legacy, "2026-12-15"),
   );
+
+  assert.equal(BODY_EXERCISES_ITEM_ID, "body:exercises");
+  assert.equal(
+    trackableItemHref({ id: BODY_EXERCISES_ITEM_ID, group: "body" }),
+    "/body?tab=exercises",
+  );
 });
 
 check("skills schedules, stats IDs, deep links, and settings validation work end-to-end", () => {
   assert.deepEqual(enabledSkillTabs({ development: true, frog: false }), ["development"]);
   assert.deepEqual(enabledSkillTabs({ development: false, frog: false }), []);
+  assert.deepEqual(
+    enabledSkillBoardTabs({ development: true, frog: false, cooking: true }),
+    ["development", "cooking"],
+  );
+  assert.deepEqual(
+    enabledSkillBoardTabs({ development: false, frog: false, cooking: true }),
+    ["cooking"],
+  );
   assert.equal(skillItemId("development"), "skills:development");
   assert.equal(skillItemId("frog"), "skills:frog");
   assert.equal(SKILL_PRACTICE_LABELS.development, "Development");
@@ -6516,6 +6532,48 @@ check("medicine validation requires a name, valid endDate, and at least one dose
       taken: true,
     }).success,
     true,
+  );
+});
+
+check("cooking recipes format time, split method lines, search ingredients, and validate", () => {
+  assert.equal(formatMinutes(25), "25 min");
+  assert.equal(formatMinutes(60), "1 hr");
+  assert.equal(formatMinutes(75), "1 hr 15 min");
+  assert.equal(formatMinutes(120), "2 hr");
+  assert.deepEqual(methodSteps(" Mix well\n\nBake for 20 minutes "), ["Mix well", "Bake for 20 minutes"]);
+  assert.deepEqual(methodSteps(null), []);
+
+  const recipe = {
+    title: "Chana masala",
+    description: "Weeknight dinner",
+    ingredients: ["2 cups chickpeas", "1 onion", "2 tsp garam masala"],
+  };
+  assert.equal(recipeMatchesQuery(recipe, ""), true);
+  assert.equal(recipeMatchesQuery(recipe, "chickpeas"), true);
+  assert.equal(recipeMatchesQuery(recipe, "weeknight garam"), true);
+  assert.equal(recipeMatchesQuery(recipe, "paneer"), false);
+
+  const parsed = recipeSchema.parse({
+    title: " Chana masala ",
+    description: " ",
+    minutes: "25",
+    ingredients: JSON.stringify(["", " 2 cups chickpeas ", "1 onion", "   "]),
+    method: "Simmer\nServe",
+  });
+  assert.equal(parsed.title, "Chana masala");
+  assert.equal(parsed.description, undefined);
+  assert.equal(parsed.minutes, 25);
+  assert.deepEqual(parsed.ingredients, ["2 cups chickpeas", "1 onion"]);
+  assert.equal(parsed.method, "Simmer\nServe");
+
+  assert.equal(
+    recipeSchema.safeParse({ title: "Soup", minutes: "20", ingredients: JSON.stringify(["", " "]) }).success,
+    false,
+    "a recipe needs at least one ingredient",
+  );
+  assert.equal(
+    recipeSchema.safeParse({ title: "", minutes: "20", ingredients: JSON.stringify(["Water"]) }).success,
+    false,
   );
 });
 
