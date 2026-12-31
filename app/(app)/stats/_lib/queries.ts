@@ -51,10 +51,12 @@ import {
   MIND_PRACTICE_LABELS,
   SKILL_PRACTICE_LABELS,
   heartItemId,
+  indexStatsPrayerChecks,
   mindItemId,
   skillItemId,
   normalizeStatsWindowDays,
   resolveStatsWindow,
+  statsPrayerSourceDate,
   type DayItemEntry,
   type DaySessionEntry,
   type EndingSummaryReport,
@@ -89,6 +91,11 @@ export async function getStatsRange(
   // near midnight never drop an entry belonging to `from` or `to`.
   const instantFrom = addDays(from, -1);
   const instantTo = addDays(to, 2);
+
+  // Five-time prayers in Statistics count the previous day's prayers so today
+  // is immediately actionable via kaza rather than waiting on upcoming windows.
+  const prayerFrom = statsPrayerSourceDate(from);
+  const prayerTo = statsPrayerSourceDate(to);
 
   const mind = mindEnabled(user);
   const heart = heartEnabled(user);
@@ -267,8 +274,8 @@ export async function getStatsRange(
 
     heart.prayer
       ? prisma.prayerCheck.findMany({
-          where: { userId: user.id, date: { gte: from, lte: to } },
-          select: { date: true, prayer: true, checkedAt: true },
+          where: { userId: user.id, date: { gte: prayerFrom, lte: prayerTo } },
+          select: { date: true, prayer: true, kaza: true, checkedAt: true },
         })
       : Promise.resolve([]),
 
@@ -670,15 +677,9 @@ export async function getStatsRange(
     );
   }
 
-  // The five prayers: how many were marked each day, and when the first was.
-  const prayersByDay = new Map<string, { prayed: Set<string>; firstAt: Date | null }>();
-  for (const row of prayerChecks) {
-    const iso = toISODate(row.date);
-    const entry = prayersByDay.get(iso) ?? { prayed: new Set<string>(), firstAt: null };
-    entry.prayed.add(row.prayer);
-    entry.firstAt = pickEarliest(entry.firstAt, row.checkedAt, iso);
-    prayersByDay.set(iso, entry);
-  }
+  // The five prayers: keyed by statistics day (`row.date + 1`), so each day D
+  // evaluates yesterday's (D - 1's) five prayers.
+  const prayersByDay = indexStatsPrayerChecks(prayerChecks, user.timezone);
 
   const endingSummaryByDay = new Map<
     string,

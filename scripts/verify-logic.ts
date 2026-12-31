@@ -433,9 +433,11 @@ import {
   DEFAULT_STATS_WINDOW_DAYS,
   DESKTOP_STATS_WINDOW_DAYS,
   filterSelectedIds,
+  indexStatsPrayerChecks,
   normalizeStatsWindowDays,
   orderedWeekdayLabels,
   resolveStatsWindow,
+  statsPrayerSourceDate,
   statsWindowLabels,
   summarizeDay,
   summarizeRange,
@@ -4655,11 +4657,44 @@ check("the five prayers: a day counts once all five are marked, and lights the t
   assert.equal(sceneCaption(town, tend(days("x"))).line, "Today brought a lamp at the masjid door.");
   assert.equal(sceneCaption(town, tend(days(kept(61)))).title, "The whole town is lit.");
   assert.equal(town.stages.at(-1)?.name, "the light of Fajr over the valley");
-  // Statistics: one item, five minutes a prayer.
+  // Statistics: one item, five minutes a prayer, counting yesterday's five.
   assert.equal(HEART_PRACTICE_LABELS.prayer, "The five prayers");
   assert.equal(prayerPracticeSeconds(5), 25 * 60);
   assert.equal(prayerPracticeSeconds(3), 15 * 60);
   assert.equal(prayerPracticeSeconds(9), 25 * 60, "never more than five");
+  assert.equal(toISODate(statsPrayerSourceDate(d("2026-11-24"))), "2026-11-23");
+
+  const statsPrayers = indexStatsPrayerChecks(
+    [
+      // All 5 on the 23rd -> counts for the 24th; on-day & pre-Fajr non-kaza
+      // timestamps must not hijack the 24th's "First habit" time.
+      { date: d("2026-11-23"), prayer: "FAJR", kaza: false, checkedAt: new Date("2026-11-23T00:30:00.000Z") },
+      { date: d("2026-11-23"), prayer: "ZUHR", kaza: false, checkedAt: new Date("2026-11-23T08:00:00.000Z") },
+      { date: d("2026-11-23"), prayer: "ASR", kaza: false, checkedAt: new Date("2026-11-23T11:30:00.000Z") },
+      { date: d("2026-11-23"), prayer: "MAGHRIB", kaza: false, checkedAt: new Date("2026-11-23T13:00:00.000Z") },
+      // Late Isha at 00:15 PKT on the 24th (still non-kaza).
+      { date: d("2026-11-23"), prayer: "ISHA", kaza: false, checkedAt: new Date("2026-11-23T19:15:00.000Z") },
+      // 4 on the 22nd + 1 kaza made up on the 23rd at 09:00 PKT -> counts for the 23rd with firstAt = 09:00 PKT.
+      { date: d("2026-11-22"), prayer: "FAJR", kaza: false, checkedAt: new Date("2026-11-22T00:30:00.000Z") },
+      { date: d("2026-11-22"), prayer: "ZUHR", kaza: false, checkedAt: new Date("2026-11-22T08:00:00.000Z") },
+      { date: d("2026-11-22"), prayer: "MAGHRIB", kaza: false, checkedAt: new Date("2026-11-22T13:00:00.000Z") },
+      { date: d("2026-11-22"), prayer: "ISHA", kaza: false, checkedAt: new Date("2026-11-22T15:00:00.000Z") },
+      { date: d("2026-11-22"), prayer: "ASR", kaza: true, checkedAt: new Date("2026-11-23T04:00:00.000Z") },
+      // Today's (24th's) prayers count for the 25th, NOT the 24th.
+      { date: d("2026-11-24"), prayer: "FAJR", kaza: false, checkedAt: new Date("2026-11-24T00:30:00.000Z") },
+    ],
+    "Asia/Karachi",
+  );
+  assert.equal(statsPrayers.get("2026-11-24")?.prayed.size, 5, "24th counts 23rd's five");
+  assert.equal(statsPrayers.get("2026-11-24")?.firstAt, null, "non-kaza checks do not set 24th's firstAt");
+  assert.equal(statsPrayers.get("2026-11-23")?.prayed.size, 5, "23rd counts 22nd's five including kaza");
+  assert.equal(
+    statsPrayers.get("2026-11-23")?.firstAt?.toISOString(),
+    "2026-11-23T04:00:00.000Z",
+    "kaza made up on the stats day sets its firstAt",
+  );
+  assert.equal(statsPrayers.get("2026-11-25")?.prayed.size, 1, "24th's prayers roll to the 25th");
+  assert.equal(statsPrayers.get("2026-11-22"), undefined, "no 21st prayers means nothing for 22nd");
 });
 
 check("kaza: a missed prayer made up on a later day wins its day back", () => {

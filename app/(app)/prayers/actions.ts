@@ -72,4 +72,5 @@ export async function togglePrayer(formData: FormData): Promise<void> {
   revalidatePath("/heart");
   revalidatePath("/calendar");
   revalidatePath("/stats");
+  revalidatePath("/close");
 }

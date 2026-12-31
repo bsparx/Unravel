@@ -286,6 +286,69 @@ export const BODY_EXERCISES_ITEM_ID = "body:exercises";
 export const skillItemId = (tab: SkillTab): string => `skills:${tab}`;
 export const ENDING_SUMMARY_ITEM_ID = "habit:ending-summary";
 
+/**
+ * The local calendar day whose five prayers count toward `statsDate` in
+ * Statistics: always the day before (`statsDate - 1`).
+ *
+ * Today's upcoming prayers cannot be completed ahead of their windows, so
+ * evaluating yesterday's five prayers makes today's statistics item
+ * immediately actionable (via kaza if any prayer was missed yesterday)
+ * while keeping every day mapped 1-to-1 with no double-counting.
+ */
+export function statsPrayerSourceDate(statsDate: Date): Date {
+  return addDays(statsDate, -1);
+}
+
+export type StatsPrayerCheckRow = {
+  date: Date;
+  prayer: string;
+  kaza: boolean;
+  checkedAt: Date;
+};
+
+export type StatsPrayerDaySummary = {
+  prayed: Set<string>;
+  /** Earliest kaza check-off recorded on the statistics day (`date + 1`), if any. */
+  firstAt: Date | null;
+};
+
+/**
+ * Index prayer checks by the statistics day they count toward (`date + 1`),
+ * so statistics day `D` reads `D - 1`'s five prayers.
+ *
+ * Only kaza check-offs recorded on day `D` itself contribute to `firstAt`, so
+ * yesterday's on-day checks (or pre-Fajr late Isha) never hijack day `D`'s
+ * "First habit" timestamp.
+ */
+export function indexStatsPrayerChecks(
+  rows: readonly StatsPrayerCheckRow[],
+  timeZone: string,
+): Map<string, StatsPrayerDaySummary> {
+  const localISO = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  const byStatsDay = new Map<string, StatsPrayerDaySummary>();
+  for (const row of rows) {
+    const statsISO = toISODate(addDays(row.date, 1));
+    const entry = byStatsDay.get(statsISO) ?? {
+      prayed: new Set<string>(),
+      firstAt: null,
+    };
+    entry.prayed.add(row.prayer);
+    if (row.kaza && localISO.format(row.checkedAt) === statsISO) {
+      if (!entry.firstAt || row.checkedAt.getTime() < entry.firstAt.getTime()) {
+        entry.firstAt = row.checkedAt;
+      }
+    }
+    byStatsDay.set(statsISO, entry);
+  }
+  return byStatsDay;
+}
+
 export type DaySummary = {
   done: number;
   active: number;
