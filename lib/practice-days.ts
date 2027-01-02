@@ -57,6 +57,8 @@ export async function practiceDoneDays(
       days(await prisma.recitationLog.findMany({ where: dated, select: { date: true } })),
     braindump: async () =>
       days(await prisma.brainDump.findMany({ where: dated, select: { date: true } })),
+    journal: async () =>
+      days(await prisma.mindJournalEntry.findMany({ where: dated, distinct: ["date"], select: { date: true } })),
     meditate: async () =>
       (
         await prisma.meditationSession.findMany({

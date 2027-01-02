@@ -111,6 +111,7 @@ import { OrchardScene } from "@/components/scenes/orchard-scene";
 import { PondScene } from "@/components/scenes/pond-scene";
 import { RiverScene } from "@/components/scenes/river-scene";
 import { StationScene } from "@/components/scenes/station-scene";
+import { StudyScene } from "@/components/scenes/study-scene";
 import type { SceneProps } from "@/components/scenes/scene-frame";
 import { SummitScene } from "@/components/scenes/summit-scene";
 import { TownScene } from "@/components/scenes/town-scene";
@@ -264,6 +265,15 @@ import {
   unsetHabits,
 } from "@/lib/tierlist";
 import { tierlistSchema } from "@/lib/validation";
+import { mindJournalSchema } from "@/lib/validation";
+import {
+  JOURNAL_PROMPTS,
+  journalExcerpt,
+  journalMatchesQuery,
+  journalWordCount,
+  nextJournalPrompt,
+} from "@/lib/journal";
+import { mindJournalDayDuration, MIND_JOURNAL_DEFAULT_SECONDS } from "@/lib/practice-time";
 import { HabitLogo } from "@/app/(app)/settings/tierlist/_components/habit-logos";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
@@ -4361,6 +4371,7 @@ check("every stage of every scene is drawn, and only once it's due", () => {
     dua: CourtyardScene,
     recitation: OasisScene,
     braindump: BalloonScene,
+    journal: StudyScene,
     reading: LibraryScene,
     wishes: SummitScene,
     disputations: RiverScene,
@@ -4641,11 +4652,11 @@ check("gratitude and du'a moved to Heart; Mind keeps the other five", () => {
   assert.deepEqual([...HEART_TABS], ["prayer", "gratitude", "dua", "recitation"]);
   assert.ok(!(MIND_TABS as readonly string[]).includes("gratitude"));
   assert.ok(!(MIND_TABS as readonly string[]).includes("dua"));
-  assert.equal(MIND_TABS.length, 6);
+  assert.equal(MIND_TABS.length, 7);
   assert.deepEqual(enabledHeartTabs({ prayer: false, gratitude: false, dua: true, recitation: true }), ["dua", "recitation"]);
   assert.deepEqual(enabledHeartTabs({ prayer: true, gratitude: false, dua: false, recitation: false }), ["prayer"]);
-  // Every practice has its scene — Heart (4), Mind (6), Body (2) and Skills (2).
-  assert.equal(new Set(SCENE_KEYS).size, 14);
+  // Every practice has its scene — Heart (4), Mind (7), Body (2) and Skills (2).
+  assert.equal(new Set(SCENE_KEYS).size, 15);
   assert.equal(SCENES.recitation.stages[0].id, "spring");
   assert.equal(sceneCaption(SCENES.recitation, tend(days(kept(61)))).title, "The oasis is in full light.");
   assert.equal(sceneCaption(SCENES.recitation, tend(days("..............."))).line, "Recite today's set to bring a spring welling up.");
@@ -5721,6 +5732,7 @@ check("break days hold a scene steady in tend(), and practicing anyway still cou
 check("practiceSchedule(user, …) folds fasting's columns and each JSON column", () => {
   const base = {
     mindBrainDumpSchedule: { mode: "weekdays", daysOfWeek: [2, 4] },
+    mindJournalSchedule: null,
     mindMeditationSchedule: null,
     mindReadingSchedule: null,
     mindWoopSchedule: null,
@@ -6645,7 +6657,7 @@ console.log("\ntierlist — S through F habit rankings");
 
 check("all built-in Mind, Heart, Body, Skills, and Close habits start in Unset by default", () => {
   assert.deepEqual([...TIERS], ["S", "A", "B", "C", "D", "E", "F"]);
-  assert.equal(TIERLIST_HABITS.length, 17);
+  assert.equal(TIERLIST_HABITS.length, 18);
 
   const initial = normalizeTierlist(null);
   assert.equal(rankedCount(initial), 0);
@@ -6733,6 +6745,51 @@ check("every built-in habit renders a distinct non-empty SVG logo emblem", () =>
     rendered.add(markup);
   }
   assert.equal(rendered.size, TIERLIST_HABIT_IDS.length);
+});
+
+console.log("\nmind journal — freeform notebook and writer's study");
+
+check("mind journal helpers count words, rotate sparks, excerpt, search, and credit time", () => {
+  assert.ok(MIND_TABS.includes("journal"));
+  assert.equal(journalWordCount("   "), 0);
+  assert.equal(journalWordCount("A gleam of\n  light from within."), 6);
+  assert.equal(nextJournalPrompt(null), JOURNAL_PROMPTS[0]);
+  assert.equal(nextJournalPrompt(JOURNAL_PROMPTS[0]), JOURNAL_PROMPTS[1]);
+  assert.equal(nextJournalPrompt(JOURNAL_PROMPTS[JOURNAL_PROMPTS.length - 1]), JOURNAL_PROMPTS[0]);
+  assert.equal(journalExcerpt("Short note.", 50), "Short note.");
+  assert.ok(journalExcerpt("a ".repeat(120), 40).endsWith("…"));
+
+  const entry = {
+    title: "Morning walk",
+    prompt: "What felt most alive?",
+    body: "Watched the light hit the trees before opening a single tab.",
+  };
+  assert.equal(journalMatchesQuery(entry, ""), true);
+  assert.equal(journalMatchesQuery(entry, "walk trees"), true);
+  assert.equal(journalMatchesQuery(entry, "spreadsheets"), false);
+
+  const assumed = mindJournalDayDuration([{ minutes: null }]);
+  assert.equal(assumed.seconds, MIND_JOURNAL_DEFAULT_SECONDS);
+  assert.equal(assumed.allAssumed, true);
+  const logged = mindJournalDayDuration([{ minutes: 15 }, { minutes: 5 }]);
+  assert.equal(logged.seconds, 20 * 60);
+  assert.equal(logged.allAssumed, false);
+});
+
+check("mindJournalSchema validates body, optional title/prompt, and minutes", () => {
+  const ok = mindJournalSchema.parse({
+    title: "  Self-reliance note ",
+    body: "  Trust your own observation first. ",
+    prompt: " ",
+    minutes: "15",
+  });
+  assert.equal(ok.title, "Self-reliance note");
+  assert.equal(ok.body, "Trust your own observation first.");
+  assert.equal(ok.prompt, null);
+  assert.equal(ok.minutes, 15);
+
+  assert.equal(mindJournalSchema.safeParse({ body: "   " }).success, false);
+  assert.equal(mindJournalSchema.safeParse({ body: "Good", minutes: "0" }).success, false);
 });
 
 console.log(`\n${passed} checks passed.\n`);

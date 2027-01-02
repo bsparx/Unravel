@@ -65,6 +65,7 @@ export async function updateSettings(
     "mindMeditationEnabled",
     "mindReadingEnabled",
     "mindBrainDumpEnabled",
+    "mindJournalEnabled",
     "mindMantraEnabled",
     "heartRecitationEnabled",
     "bodyExercisesEnabled",
@@ -136,6 +137,7 @@ export async function updateSettings(
     choice: ScheduleChoice | undefined;
   }[] = [
     { practice: "braindump", choice: input.mindBrainDumpSchedule },
+    { practice: "journal", choice: input.mindJournalSchedule },
     { practice: "meditate", choice: input.mindMeditationSchedule },
     { practice: "reading", choice: input.mindReadingSchedule },
     { practice: "wishes", choice: input.mindWoopSchedule },
@@ -199,6 +201,7 @@ export async function updateSettings(
       mindMeditationEnabled: input.mindMeditationEnabled,
       mindReadingEnabled: input.mindReadingEnabled,
       mindBrainDumpEnabled: input.mindBrainDumpEnabled,
+      mindJournalEnabled: input.mindJournalEnabled,
       mindMantraEnabled: input.mindMantraEnabled,
       heartRecitationEnabled: input.heartRecitationEnabled,
       gratitudeTemplate: input.gratitudeTemplate,

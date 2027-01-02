@@ -360,6 +360,7 @@ model User {
   mindMeditationEnabled  Boolean @default(true)
   mindReadingEnabled     Boolean @default(true)
   mindBrainDumpEnabled   Boolean @default(true)
+  mindJournalEnabled     Boolean @default(true)
   mindMantraEnabled      Boolean @default(true)
   // Practice schedules (lib/practice-schedule.ts): when each practice is
   // scheduled and when it's on a break. { mode: "weekdays", daysOfWeek } or
@@ -367,6 +368,7 @@ model User {
   // every-other-day run. Null is every day, as before. Break days hold the
   // practice's scene steady and stay out of Statistics.
   mindBrainDumpSchedule    Json?
+  mindJournalSchedule      Json?
   mindMeditationSchedule   Json?
   mindReadingSchedule      Json?
   mindWoopSchedule         Json?
@@ -484,6 +486,7 @@ model User {
   wishRehearsals      WishRehearsal[]
   disputationRevisits DisputationRevisit[]
   brainDumps          BrainDump[]
+  mindJournals        MindJournalEntry[]
   mantraLogs          MantraLog[]
   customMantras       CustomMantra[]
   recitationLogs      RecitationLog[]
@@ -1162,6 +1165,35 @@ model JournalEntry {
   /// drop this and switch the actions from upsert to create.
   @@unique([userId, date, kind])
   @@index([userId, date])
+}
+
+/// Freeform personal journal entries on /mind ("Journal").
+///
+/// Separate from `JournalEntry` (which enforces one worry, gratitude or du'a
+/// page per day via unique constraint) so you can capture as many unedited
+/// thoughts, observations and reflections in a day as arrive, star standout
+/// entries to revisit later, and edit them freely.
+model MindJournalEntry {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Local calendar day in User.timezone, stored at UTC midnight.
+  date    DateTime @db.Date
+  title   String?
+  body    String
+  /// Optional prompt spark that opened the entry.
+  prompt  String?
+  /// Bookmarked ("starred") standout reflections for easy revisiting.
+  starred Boolean  @default(false)
+  /// Optional minutes spent writing (null uses the default practice credit).
+  minutes Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, date])
+  @@index([userId, starred, createdAt])
 }
 
 // ---------------------------------------------------------------- mind

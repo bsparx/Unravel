@@ -27,10 +27,11 @@
 import { WEEKDAYS, addDays, diffInDays, parseLocalDate, toISODate } from "@/lib/dates";
 import type { User } from "@/lib/generated/prisma/client";
 
-/** Any practice that can hold a schedule: Mind's six, Heart's three movable
+/** Any practice that can hold a schedule: Mind's seven, Heart's three movable
  *  ones (the five prayers are daily by nature), Body's two, and Skills' two. */
 export type SchedulablePractice =
   | "braindump"
+  | "journal"
   | "meditate"
   | "reading"
   | "wishes"
@@ -223,6 +224,7 @@ export function nextScheduledDays(schedule: PracticeSchedule, fromISO: string, c
 /** The User column holding each JSON-scheduled practice's schedule. */
 export const PRACTICE_SCHEDULE_COLUMNS = {
   braindump: "mindBrainDumpSchedule",
+  journal: "mindJournalSchedule",
   meditate: "mindMeditationSchedule",
   reading: "mindReadingSchedule",
   wishes: "mindWoopSchedule",

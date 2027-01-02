@@ -55,6 +55,7 @@ import {
 } from "../mantra-actions";
 import { BrainDumpPanel } from "./braindump-panel";
 import { DisputationsPanel } from "./disputations-panel";
+import { JournalPanel } from "./journal-panel";
 import { MantraPanel } from "./mantra-panel";
 import { MeditatePanel } from "./meditate-panel";
 import { ReadingPanel } from "./reading-panel";
@@ -78,6 +79,7 @@ type Editing =
 
 const LABELS: Record<MindTab, string> = {
   braindump: "Brain dump",
+  journal: "Journal",
   meditate: "Meditate",
   reading: "Reading",
   wishes: "Wishes",
@@ -88,6 +90,7 @@ const LABELS: Record<MindTab, string> = {
 // What each tab's dot says, done or not yet.
 const DOT: Record<MindTab, TabDot> = {
   braindump: { colour: "bg-[var(--balloon-env-1)]", done: "You've emptied your head today", not: "No brain dump yet today", srDone: "(done today)", srNot: "(not yet today)" },
+  journal: { colour: "bg-[var(--journal-dot)]", done: "You've written in your journal today", not: "No journal entry yet today", srDone: "(written today)", srNot: "(not yet today)" },
   meditate: { colour: "bg-[var(--garden-light)]", done: "You've sat today", not: "No sitting yet today", srDone: "(sat today)", srNot: "(not yet today)" },
   reading: { colour: "bg-[var(--reading-dot)]", done: "You've read today", not: "No reading yet today", srDone: "(read today)", srNot: "(not yet today)" },
   wishes: { colour: "bg-[var(--woop-wish)]", done: "You've rehearsed a wish today", not: "No wish rehearsed yet today", srDone: "(rehearsed today)", srNot: "(not yet today)" },
@@ -97,6 +100,7 @@ const DOT: Record<MindTab, TabDot> = {
 
 const DOT_COLOURS: Record<MindTab, string> = {
   braindump: DOT.braindump.colour,
+  journal: DOT.journal.colour,
   meditate: DOT.meditate.colour,
   reading: DOT.reading.colour,
   wishes: DOT.wishes.colour,
@@ -192,6 +196,7 @@ export function MindBoard({
   // Whether today counts yet, per tab: the same day the scene counts.
   const doneToday: Record<MindTab, boolean> = {
     braindump: view.braindump.tending.today,
+    journal: view.journal.tending.today,
     meditate: view.meditation.tending.today,
     reading: view.reading.tending.today,
     wishes: view.wishTending.today,
@@ -401,6 +406,7 @@ export function MindBoard({
               onOpen={(row) => setEditing({ kind: "dump-read", row })}
             />
           )}
+          {tab === "journal" && <JournalPanel view={view.journal} />}
           {tab === "meditate" && (
             <MeditatePanel
               view={view.meditation}

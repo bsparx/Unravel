@@ -47,6 +47,40 @@ export function HabitLogo({
         </svg>
       );
 
+    // Mind — Bound notebook with glowing spark for Journal
+    case "mind:journal":
+      return (
+        <svg viewBox="0 0 36 36" fill="none" className={shared} aria-hidden>
+          <rect
+            x="8"
+            y="6.5"
+            width="18.5"
+            height="23"
+            rx="3"
+            fill="currentColor"
+            fillOpacity="0.18"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M12.5 6.5v23M16 13h6.5M16 17.5h6.5M16 22h4.2"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeOpacity="0.8"
+          />
+          <path
+            d="M27.5 6.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3Z"
+            fill="currentColor"
+            fillOpacity="0.55"
+            stroke="currentColor"
+            strokeWidth="1.15"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
     // Mind — Moonlit lotus for Meditation
     case "mind:meditate":
       return (

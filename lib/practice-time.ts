@@ -25,6 +25,7 @@ import {
   templateOrDefault,
   type PracticeKind,
 } from "@/lib/practices";
+import { JOURNAL_DEFAULT_MINUTES } from "@/lib/journal";
 import { READING_DEFAULT_MINUTES } from "@/lib/reading";
 
 export const WOOP_SECONDS = 10 * 60;
@@ -41,10 +42,12 @@ export const BRAIN_DUMP_MAX_SECONDS = 10 * 60;
 export const BRAIN_DUMP_DEFAULT_SECONDS = 5 * 60;
 
 export const READING_DEFAULT_SECONDS = READING_DEFAULT_MINUTES * 60;
+export const MIND_JOURNAL_DEFAULT_SECONDS = JOURNAL_DEFAULT_MINUTES * 60;
 
 /** Compact rule hints shown in the Statistics item selector. */
 export const MIND_TIME_HINTS: Record<MindTab, string> = {
   braindump: "1–10m",
+  journal: "Logged / 10m",
   meditate: "Actual",
   reading: "Logged / 10m",
   wishes: "10m",
@@ -176,6 +179,40 @@ export function readingDayDuration(
   let assumedCount = 0;
   for (const entry of entries) {
     const res = readingEntryDuration(entry);
+    seconds += res.seconds;
+    if (res.assumed) assumedCount += 1;
+  }
+  return {
+    seconds,
+    assumedCount,
+    allAssumed: entries.length > 0 && assumedCount === entries.length,
+  };
+}
+
+/**
+ * Mind Journal: uses the user's logged minutes when provided, otherwise
+ * assumes 10 minutes for that entry.
+ */
+export function mindJournalEntryDuration(entry: {
+  minutes: number | null | undefined;
+}): { seconds: number; assumed: boolean } {
+  if (
+    typeof entry.minutes === "number" &&
+    Number.isFinite(entry.minutes) &&
+    entry.minutes > 0
+  ) {
+    return { seconds: Math.round(entry.minutes) * 60, assumed: false };
+  }
+  return { seconds: MIND_JOURNAL_DEFAULT_SECONDS, assumed: true };
+}
+
+export function mindJournalDayDuration(
+  entries: readonly { minutes: number | null | undefined }[],
+): { seconds: number; assumedCount: number; allAssumed: boolean } {
+  let seconds = 0;
+  let assumedCount = 0;
+  for (const entry of entries) {
+    const res = mindJournalEntryDuration(entry);
     seconds += res.seconds;
     if (res.assumed) assumedCount += 1;
   }

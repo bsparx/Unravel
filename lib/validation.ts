@@ -85,6 +85,12 @@ import {
   RECIPE_TITLE_MAX,
 } from "@/lib/cooking";
 import { DEV_LANGUAGE_KEYS, DEV_NOTE_MAX } from "@/lib/dev-roadmaps";
+import {
+  JOURNAL_BODY_MAX,
+  JOURNAL_MAX_MINUTES,
+  JOURNAL_PROMPT_MAX,
+  JOURNAL_TITLE_MAX,
+} from "@/lib/journal";
 import { TIERLIST_HABITS, normalizeTierlist } from "@/lib/tierlist";
 
 export const cuid = z.string().min(1).max(64);
@@ -676,11 +682,13 @@ export const settingsSchema = z.object({
   mindMeditationEnabled: z.coerce.boolean().default(true),
   mindReadingEnabled: z.coerce.boolean().default(true),
   mindBrainDumpEnabled: z.coerce.boolean().default(true),
+  mindJournalEnabled: z.coerce.boolean().default(true),
   mindMantraEnabled: z.coerce.boolean().default(true),
   heartRecitationEnabled: z.coerce.boolean().default(true),
   // Per-practice schedules (lib/practice-schedule.ts), as picker choices.
   // Optional throughout: absent leaves that practice's schedule untouched.
   mindBrainDumpSchedule: practiceScheduleField,
+  mindJournalSchedule: practiceScheduleField,
   mindMeditationSchedule: practiceScheduleField,
   mindReadingSchedule: practiceScheduleField,
   mindWoopSchedule: practiceScheduleField,
@@ -1735,4 +1743,40 @@ export const tierlistSchema = z
     F: tierLane,
   })
   .transform((value) => normalizeTierlist(value));
+
+// ---------------------------------------------------------------- mind journal
+
+export const mindJournalSchema = z.object({
+  id: emptyToUndefined(cuid),
+  title: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z
+      .string()
+      .trim()
+      .max(JOURNAL_TITLE_MAX, `Keep the title under ${JOURNAL_TITLE_MAX} characters.`)
+      .nullable()
+      .default(null),
+  ),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write a thought before saving.")
+    .max(JOURNAL_BODY_MAX, `Keep each entry under ${JOURNAL_BODY_MAX.toLocaleString("en-GB")} characters.`),
+  prompt: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z
+      .string()
+      .trim()
+      .max(JOURNAL_PROMPT_MAX)
+      .nullable()
+      .default(null),
+  ),
+  minutes: emptyToUndefined(
+    z.coerce
+      .number()
+      .int("Whole minutes, please.")
+      .min(1, "Log at least 1 minute.")
+      .max(JOURNAL_MAX_MINUTES, `Keep logged time under ${JOURNAL_MAX_MINUTES} minutes.`),
+  ),
+});
 

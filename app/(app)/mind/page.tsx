@@ -36,6 +36,7 @@ export default async function MindPage({ searchParams }: PageProps<"/mind">) {
   const enabledTabs = MIND_TABS.filter((tab) => view.enabled[tab]);
   const scheduledToday: Record<MindTab, boolean> = {
     braindump: view.braindump.tending.todayScheduled,
+    journal: view.journal.tending.todayScheduled,
     meditate: view.meditation.tending.todayScheduled,
     reading: view.reading.tending.todayScheduled,
     wishes: view.wishTending.todayScheduled,
@@ -51,6 +52,7 @@ export default async function MindPage({ searchParams }: PageProps<"/mind">) {
   // Describe only the practices scheduled today when any are active.
   const activeEnabled: MindEnabled = {
     braindump: activeTabs.includes("braindump"),
+    journal: activeTabs.includes("journal"),
     meditate: activeTabs.includes("meditate"),
     reading: activeTabs.includes("reading"),
     wishes: activeTabs.includes("wishes"),
@@ -80,7 +82,7 @@ export default async function MindPage({ searchParams }: PageProps<"/mind">) {
         <div className="border-border mx-auto max-w-md rounded-2xl border border-dashed px-6 py-14 text-center">
           <p className="font-display text-2xl">Mind is switched off</p>
           <p className="text-muted-foreground mt-2 text-body">
-            Brain dump, meditation, reading, wishes, disputations and mantra can each be turned on in Settings, in any mix.
+            Brain dump, journal, meditation, reading, wishes, disputations and mantra can each be turned on in Settings, in any mix.
           </p>
           <Button asChild className="mt-6 rounded-full">
             <Link href="/settings#mind">
@@ -97,6 +99,7 @@ export default async function MindPage({ searchParams }: PageProps<"/mind">) {
 /** One or two lines built from what's switched on. */
 function intro(enabled: MindEnabled): string {
   const dump = enabled.braindump ? "A few minutes to empty your head, and a balloon that rises with it." : "";
+  const journal = enabled.journal ? "A quiet notebook for your own unedited thoughts." : "";
   const sit = enabled.meditate ? "Time to sit and breathe, and a garden that grows with it." : "";
   const read = enabled.reading ? "The books you're reading, and what you take from each." : "";
   const other = [
@@ -113,5 +116,5 @@ function intro(enabled: MindEnabled): string {
             ? other[0]
             : `${other.slice(0, -1).join(", ")} and ${other.at(-1)}`
         }.`.replace(/^./, (c) => c.toUpperCase());
-  return [dump, sit, read, second].filter(Boolean).join(" ");
+  return [dump, journal, sit, read, second].filter(Boolean).join(" ");
 }

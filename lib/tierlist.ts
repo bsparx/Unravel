@@ -49,6 +49,7 @@ export type TierlistHabitDef = {
   summary: string;
   settingsKey:
     | "mindBrainDumpEnabled"
+    | "mindJournalEnabled"
     | "mindMeditationEnabled"
     | "mindReadingEnabled"
     | "mindWoopEnabled"
@@ -75,6 +76,13 @@ export const TIERLIST_HABITS = [
     section: "mind",
     summary: "Empty your head onto paper or screen",
     settingsKey: "mindBrainDumpEnabled",
+  },
+  {
+    id: "mind:journal",
+    label: "Journal",
+    section: "mind",
+    summary: "Unedited daily notebook & starred insights",
+    settingsKey: "mindJournalEnabled",
   },
   {
     id: "mind:meditate",

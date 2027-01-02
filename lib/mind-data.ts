@@ -1,6 +1,7 @@
 import type { User } from "@/lib/generated/prisma/client";
 import { addDays, minuteOfDayLocal, toISODate, todayLocal } from "@/lib/dates";
 import { wordCount, type DumpKind } from "@/lib/brain-dump";
+import { journalWordCount } from "@/lib/journal";
 import { prisma } from "@/lib/db";
 import type { DisputationCard } from "@/lib/disputation";
 import type { WishCard } from "@/lib/woop";
@@ -21,6 +22,8 @@ const HISTORY_DAYS = 90;
 const WEEK_DOTS = 14;
 /** The most brain dumps the tab shows. */
 const DUMP_ROWS = 60;
+/** The most journal entries the tab shows. */
+const JOURNAL_ROWS = 120;
 
 export type MeditationRow = {
   id: string;
@@ -76,8 +79,36 @@ export type BrainDumpView = {
   notes: Record<string, string>;
 };
 
+export type MindJournalRow = {
+  id: string;
+  dateISO: string;
+  /** "Thu 19 Nov". */
+  dateLabel: string;
+  /** "08:40", in the user's zone. */
+  time: string;
+  title: string | null;
+  body: string;
+  prompt: string | null;
+  starred: boolean;
+  minutes: number | null;
+  words: number;
+};
+
+export type MindJournalView = {
+  /** The writer's study: kept by every day you write at least one entry. */
+  tending: Tending;
+  todayISO: string;
+  /** Friendly date header for the writing desk, e.g. "Saturday, 2 January". */
+  todayLabel: string;
+  /** Newest first. */
+  entries: MindJournalRow[];
+  /** Tooltip notes for the scene's 14-day strip ("320 words", "2 entries"). */
+  notes: Record<string, string>;
+};
+
 export type MindEnabled = {
   braindump: boolean;
+  journal: boolean;
   meditate: boolean;
   reading: boolean;
   wishes: boolean;
@@ -95,6 +126,7 @@ export type MindView = {
   meditation: MeditationView;
   reading: ReadingView;
   braindump: BrainDumpView;
+  journal: MindJournalView;
   mantra: MantraView;
   /** The summit: kept by the days a wish was rehearsed. */
   wishTending: Tending;
@@ -109,6 +141,7 @@ export function mindEnabled(user: User): MindEnabled {
     wishes: user.mindWoopEnabled,
     disputations: user.mindDisputationEnabled,
     braindump: user.mindBrainDumpEnabled,
+    journal: user.mindJournalEnabled,
     meditate: user.mindMeditationEnabled,
     reading: user.mindReadingEnabled,
     mantra: user.mindMantraEnabled,
@@ -147,6 +180,8 @@ export async function getMind(user: User): Promise<MindView> {
     lastRevisits,
     dumps,
     dumpDays,
+    journalEntries,
+    journalDays,
     sitDays,
     mantra,
   ] = await Promise.all([
@@ -188,6 +223,25 @@ export async function getMind(user: User): Promise<MindView> {
     prisma.brainDump.findMany({
       where: { userId: user.id },
       select: { date: true, paper: true, seconds: true },
+    }),
+    prisma.mindJournalEntry.findMany({
+      where: { userId: user.id },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take: JOURNAL_ROWS,
+      select: {
+        id: true,
+        date: true,
+        title: true,
+        body: true,
+        prompt: true,
+        starred: true,
+        minutes: true,
+        createdAt: true,
+      },
+    }),
+    prisma.mindJournalEntry.findMany({
+      where: { userId: user.id },
+      select: { date: true, body: true },
     }),
     // Sittings are instants; bucketed into the user's days below.
     prisma.meditationSession.findMany({
@@ -345,10 +399,63 @@ export async function getMind(user: User): Promise<MindView> {
     }),
   };
 
+  const todayFullLabel = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(today);
+
+  const journalByDay = new Map<string, { count: number; words: number }>();
+  for (const row of journalDays) {
+    if (row.date < tendSince) continue;
+    const iso = toISODate(row.date);
+    const cur = journalByDay.get(iso) ?? { count: 0, words: 0 };
+    cur.count += 1;
+    cur.words += journalWordCount(row.body);
+    journalByDay.set(iso, cur);
+  }
+
+  const journal: MindJournalView = {
+    tending: tend(
+      historySince(
+        todayISO,
+        journalDays.map((row) => toISODate(row.date)),
+        (date) => dayLabel.format(date),
+        schedulePredicate(practiceSchedule(user, "journal")),
+      ),
+    ),
+    todayISO,
+    todayLabel: todayFullLabel,
+    notes: Object.fromEntries(
+      [...journalByDay].map(([iso, info]) => [
+        iso,
+        info.count > 1
+          ? `${info.count} entries`
+          : info.words > 0
+            ? `${info.words} ${info.words === 1 ? "word" : "words"}`
+            : "Written",
+      ]),
+    ),
+    entries: journalEntries.map((row) => ({
+      id: row.id,
+      dateISO: toISODate(row.date),
+      dateLabel: dayLabel.format(row.date),
+      time: dumpTime.format(row.createdAt),
+      title: row.title,
+      body: row.body,
+      prompt: row.prompt,
+      starred: row.starred,
+      minutes: row.minutes,
+      words: journalWordCount(row.body),
+    })),
+  };
+
   return {
     enabled: mindEnabled(user),
     scheduleLabels: {
       braindump: describeSchedule(practiceSchedule(user, "braindump")),
+      journal: describeSchedule(practiceSchedule(user, "journal")),
       meditate: describeSchedule(practiceSchedule(user, "meditate")),
       reading: describeSchedule(practiceSchedule(user, "reading")),
       wishes: describeSchedule(practiceSchedule(user, "wishes")),
@@ -356,6 +463,7 @@ export async function getMind(user: User): Promise<MindView> {
       mantra: describeSchedule(practiceSchedule(user, "mantra")),
     },
     braindump,
+    journal,
     mantra,
     wishTending: tend(
       historySince(

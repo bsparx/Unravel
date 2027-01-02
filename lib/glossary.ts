@@ -64,8 +64,13 @@ export const GLOSSARY = {
   },
   mind: {
     title: "Mind",
-    what: "Up to six practices for the head, each switchable in Settings. A brain dump empties your head onto the page for a few minutes. Meditation is a timer for breathing, dhikr and stillness that grows a garden. Reading keeps the books you're reading and the notes each one gathers. WOOP turns a wish into a plan for the obstacle in you. ABCDE takes a gloomy thought after a setback and argues back. Mantra greets you once on opening the app with up to five chosen sentences to type out slowly.",
-    why: "Emptying your head, stilling it, feeding it, wanting well, thinking clearly about setbacks and grounding yourself with honest words are all skills, and all get easier with a place to practise them.",
+    what: "Up to seven practices for the head, each switchable in Settings. A brain dump empties your head onto the page for a few minutes. Journal is your freeform notebook for catching unedited thoughts and reflections. Meditation is a timer for breathing, dhikr and stillness that grows a garden. Reading keeps the books you're reading and the notes each one gathers. WOOP turns a wish into a plan for the obstacle in you. ABCDE takes a gloomy thought after a setback and argues back. Mantra greets you once on opening the app with up to five chosen sentences to type out slowly.",
+    why: "Emptying your head, writing your own thoughts, stilling it, feeding it, wanting well, thinking clearly about setbacks and grounding yourself with honest words are all skills, and all get easier with a place to practise them.",
+  },
+  journal: {
+    title: "Journal",
+    what: "Your personal, unedited notebook on Mind. Write freely with an optional title or gentle prompt spark, star standout reflections to revisit later, and search past entries anytime.",
+    why: "Catching your own thoughts before noise and conformity drown them out builds clarity and self-reliance. Each day you write adds a detail to the writer's study.",
   },
   heart: {
     title: "Heart",

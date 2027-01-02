@@ -31,6 +31,7 @@ import {
   journalPracticeDuration,
   mantraPracticeSeconds,
   meditationPracticeSeconds,
+  mindJournalDayDuration,
   prayerPracticeSeconds,
   readingDayDuration,
   recitationPracticeSeconds,
@@ -114,6 +115,7 @@ export async function getStatsRange(
     occurrences,
     sessions,
     brainDumps,
+    mindJournals,
     meditations,
     readings,
     wishRehearsals,
@@ -189,6 +191,13 @@ export async function getStatsRange(
       ? prisma.brainDump.findMany({
           where: { userId: user.id, date: { gte: from, lte: to } },
           select: { date: true, paper: true, seconds: true, createdAt: true },
+        })
+      : Promise.resolve([]),
+
+    mind.journal
+      ? prisma.mindJournalEntry.findMany({
+          where: { userId: user.id, date: { gte: from, lte: to } },
+          select: { date: true, minutes: true, createdAt: true },
         })
       : Promise.resolve([]),
 
@@ -638,6 +647,19 @@ export async function getStatsRange(
     mantraByDay.set(iso, pickEarliest(mantraByDay.get(iso) ?? null, row.createdAt, iso));
   }
 
+  const mindJournalByDay = new Map<
+    string,
+    { count: number; durations: { minutes: number | null }[]; firstAt: Date | null }
+  >();
+  for (const row of mindJournals) {
+    const iso = toISODate(row.date);
+    const cur = mindJournalByDay.get(iso) ?? { count: 0, durations: [], firstAt: null };
+    cur.count += 1;
+    cur.durations.push({ minutes: row.minutes });
+    cur.firstAt = pickEarliest(cur.firstAt, row.createdAt, iso);
+    mindJournalByDay.set(iso, cur);
+  }
+
   const gratitudeByDay = new Map<
     string,
     { firstAt: Date | null; label: string; seconds: number }
@@ -857,6 +879,16 @@ export async function getStatsRange(
               : entry.paper > 0
                 ? "On paper"
                 : "Written";
+        }
+      } else if (tab === "journal") {
+        const entry = mindJournalByDay.get(iso);
+        if (entry && entry.count > 0) {
+          done = true;
+          firstAt = entry.firstAt;
+          const dur = mindJournalDayDuration(entry.durations);
+          practiceSeconds = dur.seconds;
+          practiceTimeAssumed = dur.allAssumed;
+          detail = entry.count > 1 ? `${entry.count} entries` : "Written";
         }
       } else if (tab === "meditate") {
         const entry = meditationByDay.get(iso);

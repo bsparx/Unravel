@@ -20,6 +20,7 @@ import { PondScene } from "./pond-scene";
 import { RiverScene } from "./river-scene";
 import type { SceneProps } from "./scene-frame";
 import { StationScene } from "./station-scene";
+import { StudyScene } from "./study-scene";
 import { SummitScene } from "./summit-scene";
 import { TownScene } from "./town-scene";
 import { VillageScene } from "./village-scene";
@@ -31,6 +32,7 @@ export const SCENE_ART: Record<SceneKey, ComponentType<SceneProps>> = {
   dua: CourtyardScene,
   recitation: OasisScene,
   braindump: BalloonScene,
+  journal: StudyScene,
   reading: LibraryScene,
   wishes: SummitScene,
   disputations: RiverScene,
@@ -48,6 +50,7 @@ const DAY_DOT: Record<SceneKey, string> = {
   dua: "bg-[var(--dua-accent)]",
   recitation: "bg-[var(--oasis-water)]",
   braindump: "bg-[var(--balloon-env-1)]",
+  journal: "bg-[var(--journal-dot)]",
   meditate: "bg-[var(--garden-light)]",
   reading: "bg-[var(--reading-dot)]",
   wishes: "bg-[var(--woop-wish)]",

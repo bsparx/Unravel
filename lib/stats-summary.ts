@@ -261,6 +261,7 @@ export type StatsOverview = {
 
 export const MIND_PRACTICE_LABELS: Record<MindTab, string> = {
   braindump: "Brain dump",
+  journal: "Journal",
   meditate: "Meditation",
   reading: "Reading",
   wishes: "WOOP",

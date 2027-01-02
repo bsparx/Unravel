@@ -53,6 +53,7 @@ export const PRACTICE_INFO: Record<FrogPractice, { label: string; section: Pract
   dua: { label: "Du'a", section: "Heart", href: "/heart?tab=dua" },
   recitation: { label: "Daily recitation", section: "Heart", href: "/heart?tab=recitation" },
   braindump: { label: "Brain dump", section: "Mind", href: "/mind?tab=braindump" },
+  journal: { label: "Journal", section: "Mind", href: "/mind?tab=journal" },
   meditate: { label: "Meditate", section: "Mind", href: "/mind?tab=meditate" },
   reading: { label: "Reading", section: "Mind", href: "/mind?tab=reading" },
   wishes: { label: "Rehearse a wish", section: "Mind", href: "/mind?tab=wishes" },

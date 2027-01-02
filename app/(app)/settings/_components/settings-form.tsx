@@ -56,6 +56,7 @@ export type SettingsValues = {
   mindMeditationEnabled: boolean;
   mindReadingEnabled: boolean;
   mindBrainDumpEnabled: boolean;
+  mindJournalEnabled: boolean;
   mindMantraEnabled: boolean;
   heartRecitationEnabled: boolean;
   gratitudeTemplate: string;
@@ -81,6 +82,7 @@ export type SettingsValues = {
   todayISO: string;
   /** Each practice's stored schedule and the picker choice it opens on. */
   braindumpSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
+  journalSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
   meditationSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
   readingSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
   wishesSchedule: { schedule: PracticeSchedule; choice: ScheduleChoice };
@@ -180,6 +182,7 @@ export function SettingsForm({
   );
 
   const [mindBrainDumpOn, setMindBrainDumpOn] = useState(values.mindBrainDumpEnabled);
+  const [mindJournalOn, setMindJournalOn] = useState(values.mindJournalEnabled);
   const [mindMeditationOn, setMindMeditationOn] = useState(values.mindMeditationEnabled);
   const [mindReadingOn, setMindReadingOn] = useState(values.mindReadingEnabled);
   const [mindWoopOn, setMindWoopOn] = useState(values.mindWoopEnabled);
@@ -347,7 +350,7 @@ export function SettingsForm({
             </h2>
             <p className="text-muted-foreground text-label">
               Choose which practices appear on the Mind page: all of them, some,
-              or none. With all six off, Mind leaves the sidebar. Nothing you
+              or none. With all seven off, Mind leaves the sidebar. Nothing you
               have written is deleted when a practice is switched off.
             </p>
           </div>
@@ -369,6 +372,24 @@ export function SettingsForm({
                   "mindBrainDumpSchedule",
                   values.braindumpSchedule.schedule,
                   values.braindumpSchedule.choice,
+                )}
+              />
+            </div>
+            <div className="space-y-3">
+              <CheckboxField
+                id="mindJournalEnabled"
+                label="Journal"
+                hint="A quiet, unedited notebook for catching your own thoughts and observations, with optional prompt sparks and starred entries. Each day you write builds the writer's study."
+                checked={mindJournalOn}
+                onCheckedChange={setMindJournalOn}
+              />
+              <ScheduleBlock
+                label="Journal schedule"
+                on={mindJournalOn}
+                field={scheduleField(
+                  "mindJournalSchedule",
+                  values.journalSchedule.schedule,
+                  values.journalSchedule.choice,
                 )}
               />
             </div>

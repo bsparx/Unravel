@@ -3977,3 +3977,71 @@
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Mind Journal — The writer's study.
+--------------------------------------------------------------------------- */
+
+:root {
+  --journal-dot: #c28551;
+
+  --study-wall-top: #dfd4e2;
+  --study-wall-low: #cbbbd0;
+  --study-floor: #967764;
+  --study-wood: #7d5943;
+  --study-wood-dark: #583c2c;
+  --study-wood-light: #a77e62;
+  --study-window-sky-top: #6d78a6;
+  --study-window-sky-low: #d9b8c4;
+  --study-window-dawn-top: #8cb2db;
+  --study-window-dawn-low: #f7d5b8;
+  --study-hills: #5a6382;
+  --study-pines: #3f4b66;
+  --study-paper: #faf2e2;
+  --study-paper-shade: #e4d5b7;
+  --study-ink: #383244;
+  --study-brass: #c99749;
+  --study-lamp: #ffe09a;
+  --study-sun: #ffd894;
+  --study-curtain: #eee4ec;
+  --study-leaf: #567d64;
+  --study-leaf-light: #77a383;
+  --study-rose: #c77b84;
+  --study-book-1: #8f4d5e;
+  --study-book-2: #4f6a8f;
+  --study-book-3: #5b7c68;
+  --study-book-4: #b5834b;
+  --study-cat: #4a4354;
+}
+
+.dark {
+  --journal-dot: #e0a870;
+
+  --study-wall-top: #181a2e;
+  --study-wall-low: #121426;
+  --study-floor: #261e24;
+  --study-wood: #4f362a;
+  --study-wood-dark: #33221a;
+  --study-wood-light: #6b4b3a;
+  --study-window-sky-top: #0b1129;
+  --study-window-sky-low: #232b54;
+  --study-window-dawn-top: #1d325c;
+  --study-window-dawn-low: #755365;
+  --study-hills: #18203d;
+  --study-pines: #111930;
+  --study-paper: #ede2cc;
+  --study-paper-shade: #cfbfa0;
+  --study-ink: #241f1c;
+  --study-brass: #c79850;
+  --study-lamp: #ffd57a;
+  --study-sun: #f5ba78;
+  --study-curtain: #2c2d4a;
+  --study-leaf: #385e4f;
+  --study-leaf-light: #52826c;
+  --study-rose: #b86c7c;
+  --study-book-1: #7d3e52;
+  --study-book-2: #3d567d;
+  --study-book-3: #3e6152;
+  --study-book-4: #996d3c;
+  --study-cat: #2f2c3d;
+}
