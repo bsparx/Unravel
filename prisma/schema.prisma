@@ -444,6 +444,11 @@ model User {
   // holds isn't a setting: it's however many you put on the pond.
   frogAtClose Boolean @default(true)
 
+  /// Personal S-to-F tierlist ranking of all built-in Mind, Heart, Body,
+  /// Skills, and Close practices (lib/tierlist.ts). Stored as
+  /// `{ S: [...], A: [...], ..., F: [...] }`; omitted habits sit in Unset.
+  habitTierlist Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

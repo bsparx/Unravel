@@ -250,6 +250,21 @@ import {
 } from "@/lib/stats-summary";
 import { enabledSkillBoardTabs, enabledSkillTabs } from "@/lib/skill-tabs";
 import { formatMinutes, methodSteps, recipeMatchesQuery } from "@/lib/cooking";
+import {
+  TIERS,
+  TIERLIST_HABITS,
+  TIERLIST_HABIT_IDS,
+  emptyTierlist,
+  normalizeTierlist,
+  nudgeHabit,
+  placeHabit,
+  rankedCount,
+  tierOfHabit,
+  tierlistsEqual,
+  unsetHabits,
+} from "@/lib/tierlist";
+import { tierlistSchema } from "@/lib/validation";
+import { HabitLogo } from "@/app/(app)/settings/tierlist/_components/habit-logos";
 
 import { activePalette, isEveningHour } from "@/lib/theme";
 import { reminderSchema, subscriptionSchema, medicineSchema, toggleMedicineDoseSchema, recipeSchema } from "@/lib/validation";
@@ -6624,6 +6639,100 @@ check("cooking recipes format time, split method lines, search ingredients, and 
     recipeSchema.safeParse({ title: "", minutes: "20", ingredients: JSON.stringify(["Water"]) }).success,
     false,
   );
+});
+
+console.log("\ntierlist — S through F habit rankings");
+
+check("all built-in Mind, Heart, Body, Skills, and Close habits start in Unset by default", () => {
+  assert.deepEqual([...TIERS], ["S", "A", "B", "C", "D", "E", "F"]);
+  assert.equal(TIERLIST_HABITS.length, 17);
+
+  const initial = normalizeTierlist(null);
+  assert.equal(rankedCount(initial), 0);
+  assert.deepEqual(unsetHabits(initial), [...TIERLIST_HABIT_IDS]);
+  for (const id of TIERLIST_HABIT_IDS) {
+    assert.equal(tierOfHabit(initial, id), "UNSET");
+  }
+});
+
+check("placing, moving, reordering, and unsetting habits stays pure and deduplicated", () => {
+  let state = emptyTierlist();
+  state = placeHabit(state, "mind:meditate", "S");
+  state = placeHabit(state, "heart:prayer", "S");
+  state = placeHabit(state, "body:exercises", "A");
+  state = placeHabit(state, "skills:cooking", "F");
+
+  assert.deepEqual(state.S, ["mind:meditate", "heart:prayer"]);
+  assert.deepEqual(state.A, ["body:exercises"]);
+  assert.deepEqual(state.F, ["skills:cooking"]);
+  assert.equal(rankedCount(state), 4);
+  assert.equal(unsetHabits(state).length, TIERLIST_HABITS.length - 4);
+  assert.equal(tierOfHabit(state, "heart:prayer"), "S");
+
+  // Reorder within tier via nudge
+  const nudged = nudgeHabit(state, "heart:prayer", -1);
+  assert.deepEqual(nudged.S, ["heart:prayer", "mind:meditate"]);
+  assert.equal(tierlistsEqual(state, nudged), false);
+
+  // Move to another tier removes from old tier cleanly
+  const moved = placeHabit(nudged, "mind:meditate", "B", 0);
+  assert.deepEqual(moved.S, ["heart:prayer"]);
+  assert.deepEqual(moved.B, ["mind:meditate"]);
+
+  // Move back to Unset
+  const unset = placeHabit(moved, "skills:cooking", "UNSET");
+  assert.deepEqual(unset.F, []);
+  assert.equal(tierOfHabit(unset, "skills:cooking"), "UNSET");
+});
+
+check("normalizeTierlist and tierlistSchema strip unknown IDs and deduplicate across tiers", () => {
+  const dirty = normalizeTierlist({
+    S: ["heart:prayer", "unknown:foo", "heart:prayer"],
+    A: ["heart:prayer", "mind:reading"],
+    E: ["body:medicines"],
+    Z: ["mind:mantra"],
+  });
+  assert.deepEqual(dirty.S, ["heart:prayer"]);
+  assert.deepEqual(dirty.A, ["mind:reading"]);
+  assert.deepEqual(dirty.E, ["body:medicines"]);
+  assert.equal(rankedCount(dirty), 3);
+
+  const parsed = tierlistSchema.parse({
+    S: ["mind:braindump"],
+    A: ["mind:braindump", "body:fasting"],
+    B: [],
+    C: [],
+    D: [],
+    E: [],
+    F: ["close:ending-summary"],
+  });
+  assert.deepEqual(parsed.S, ["mind:braindump"]);
+  assert.deepEqual(parsed.A, ["body:fasting"]);
+  assert.deepEqual(parsed.F, ["close:ending-summary"]);
+
+  assert.equal(
+    tierlistSchema.safeParse({
+      S: ["not-a-real-habit"],
+      A: [],
+      B: [],
+      C: [],
+      D: [],
+      E: [],
+      F: [],
+    }).success,
+    false,
+  );
+});
+
+check("every built-in habit renders a distinct non-empty SVG logo emblem", () => {
+  const rendered = new Set<string>();
+  for (const id of TIERLIST_HABIT_IDS) {
+    const markup = renderToStaticMarkup(createElement(HabitLogo, { id }));
+    assert.ok(markup.startsWith("<svg"), `${id} should render an SVG`);
+    assert.equal(rendered.has(markup), false, `${id} should have a distinct logo`);
+    rendered.add(markup);
+  }
+  assert.equal(rendered.size, TIERLIST_HABIT_IDS.length);
 });
 
 console.log(`\n${passed} checks passed.\n`);

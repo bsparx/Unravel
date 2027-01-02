@@ -85,6 +85,7 @@ import {
   RECIPE_TITLE_MAX,
 } from "@/lib/cooking";
 import { DEV_LANGUAGE_KEYS, DEV_NOTE_MAX } from "@/lib/dev-roadmaps";
+import { TIERLIST_HABITS, normalizeTierlist } from "@/lib/tierlist";
 
 export const cuid = z.string().min(1).max(64);
 
@@ -1706,4 +1707,32 @@ export const toggleMedicineDoseSchema = z.object({
   slot: z.enum(MEDICINE_SLOTS),
   taken: z.boolean(),
 });
+
+// ---------------------------------------------------------------- tierlist
+
+const tierlistHabitId = z.enum(
+  TIERLIST_HABITS.map((h) => h.id) as [
+    (typeof TIERLIST_HABITS)[number]["id"],
+    ...(typeof TIERLIST_HABITS)[number]["id"][],
+  ],
+);
+
+const tierLane = z.array(tierlistHabitId).max(TIERLIST_HABITS.length).default([]);
+
+/**
+ * S -> F habit tierlist saved from /settings/tierlist. Normalized after parse
+ * so a hand-crafted POST with duplicate IDs across tiers can never store the
+ * same habit in two tiers.
+ */
+export const tierlistSchema = z
+  .object({
+    S: tierLane,
+    A: tierLane,
+    B: tierLane,
+    C: tierLane,
+    D: tierLane,
+    E: tierLane,
+    F: tierLane,
+  })
+  .transform((value) => normalizeTierlist(value));
 
