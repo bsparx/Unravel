@@ -24,11 +24,11 @@ import { cn } from "@/lib/utils";
  * rows stay locked. The day turns over when Isha's window closes, 30
  * minutes before the next Fajr.
  *
- * Under them, kaza: the last six closed days' five, kept, with the missed
+ * Under them, kaza: the last three closed days' five, kept, with the missed
  * ones still to make up. Older days are not shown or counted, and prayer
- * checks are pruned after a week, so no backlog builds up. Prayer is the one
- * practice whose lost day can be won back: a prayer made up counts for its
- * own day, and a day with all five in lights the town like any other.
+ * checks are pruned after four days, so no backlog builds up. Prayer is the
+ * one practice whose lost day can be won back: a prayer made up counts for
+ * its own day, and a day with all five in lights the town like any other.
  */
 export function PrayerPanel({ view }: { view: PrayerHabitView }) {
   const { cycle, tending, kaza } = view;
@@ -81,8 +81,9 @@ function KazaSection({ ledger }: { ledger: KazaLedger }) {
         </p>
       </div>
       <p className="text-muted-foreground mt-1 max-w-prose text-label">
-        The last six days&apos; five, kept. A prayer missed in that week can be made up: pray it, then tap it. Once all
-        five of a day are in, the day counts for the town again. Days older than that drop off, so there is no backlog.
+        The last three days&apos; five, kept. A prayer missed in that window can be made up: pray it, then tap it. Once
+        all five of a day are in, the day counts for the town again. Days older than that drop off, so there is no
+        backlog.
       </p>
       <ul aria-hidden className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-micro">
         <li className="flex items-center gap-1.5">

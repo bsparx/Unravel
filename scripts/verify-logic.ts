@@ -4717,11 +4717,10 @@ check("kaza: a missed prayer made up on a later day wins its day back", () => {
     ...day("2026-11-24", ["FAJR"]),
   ];
   const ledger = kazaLedger(checks, "2026-11-24", label);
-  assert.deepEqual(ledger.days.map((row) => row.dateISO), ["2026-11-23", "2026-11-22", "2026-11-21", "2026-11-20"], "newest first, today left out, nothing before the first day");
+  assert.deepEqual(ledger.days.map((row) => row.dateISO), ["2026-11-23", "2026-11-22", "2026-11-21"], "newest first, today left out, and only the last three closed days");
   assert.equal(ledger.owed, 5 + 1 + 1, "a whole empty day is five owed");
   const marks = (iso: string) => Object.fromEntries(ledger.days.find((row) => row.dateISO === iso)!.marks.map((m) => [m.prayer, m.mark]));
   assert.deepEqual(marks("2026-11-22"), { FAJR: "prayed", ZUHR: "prayed", ASR: "kaza", MAGHRIB: "prayed", ISHA: "owed" });
-  assert.equal(ledger.days.find((row) => row.dateISO === "2026-11-20")!.owed, 0);
   assert.equal(ledger.days[0].label, "11-23");
 
   // Making up the 22nd's Isha makes the day whole, and the town counts it.
@@ -4735,21 +4734,20 @@ check("kaza: a missed prayer made up on a later day wins its day back", () => {
   assert.deepEqual(old.days.map((row) => row.dateISO), ["2026-11-23"]);
   assert.equal(old.owed, 5, "only days in the window are counted");
 
-  // The default window is the last six closed days: nothing older is shown
+  // The default window is the last three closed days: nothing older is shown
   // or counted, however much was owed back then.
   const long = [
-    ...day("2026-11-10", []),
     ...day("2026-11-11", ["FAJR"]),
     ...day("2026-11-17", PRAYERS),
     ...day("2026-11-23", ["FAJR"]),
   ];
-  const lastSix = kazaLedger(long, "2026-11-24", label);
+  const lastThree = kazaLedger(long, "2026-11-24", label);
   assert.deepEqual(
-    lastSix.days.map((row) => row.dateISO),
-    ["2026-11-23", "2026-11-22", "2026-11-21", "2026-11-20", "2026-11-19", "2026-11-18"],
-    "only the last six closed days, newest first",
+    lastThree.days.map((row) => row.dateISO),
+    ["2026-11-23", "2026-11-22", "2026-11-21"],
+    "only the last three closed days, newest first",
   );
-  assert.equal(lastSix.owed, 4 + 5 * 5, "the 23rd's four and five for each empty day in the window; nothing before it");
+  assert.equal(lastThree.owed, 4 + 2 * 5, "the 23rd's four and five for each empty day in the window; nothing before it");
 
   // Nothing marked, or only today: nothing to make up.
   assert.deepEqual(kazaLedger([], "2026-11-24", label), { owed: 0, days: [] });

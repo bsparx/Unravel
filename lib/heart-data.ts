@@ -137,8 +137,8 @@ export async function getHeart(user: User): Promise<HeartView> {
       select: { id: true, title: true, arabic: true, transliteration: true, translation: true },
     }),
     enabled.prayer ? getPrayerCycle(user) : Promise.resolve(null),
-    // Only the tracked week (today, or yesterday while Isha is open, plus the
-    // six closed days before it), for the town and the kaza ledger.
+    // Only the tracked days (today, or yesterday while Isha is open, plus the
+    // three closed days before it), for the town and the kaza ledger.
     enabled.prayer
       ? prisma.prayerCheck.findMany({
           where: { userId: user.id, date: { gte: addDays(today, -PRAYER_TRACK_DAYS) } },
@@ -201,7 +201,7 @@ export async function getHeart(user: User): Promise<HeartView> {
   // still yesterday, and yesterday is still open.
   const prayerToday = cycle?.date ?? today;
   const prayerTodayISO = cycle?.dateISO ?? todayISO;
-  // Keep nothing outside the tracked week, even before the old rows are pruned.
+  // Keep nothing outside the tracked days, even before the old rows are pruned.
   const trackedFrom = addDays(prayerToday, -(PRAYER_TRACK_DAYS - 1));
   const trackedChecks = prayerChecks.filter(
     (check) => check.date.getTime() >= trackedFrom.getTime() && check.date.getTime() <= prayerToday.getTime(),

@@ -17,16 +17,16 @@ import { PRAYERS, currentPrayerDay } from "@/lib/prayers";
  *   ordinary check, toggled. The UI only offers it once the prayer's window
  *   has begun; this trusts that gate. A mis-tap shouldn't be permanent, and
  *   the unique constraint makes the create side idempotent.
- * - A closed day in the last six (KAZA_DAYS), on or after the first day
+ * - A closed day in the last three (KAZA_DAYS), on or after the first day
  *   anything was marked: a kaza, the prayer made up. It counts for its day,
- *   so a missed day can be won back within that week. Tapping a kaza again
+ *   so a missed day can be won back within that window. Tapping a kaza again
  *   takes it back; a prayer kept on its own day is the record of that day and
  *   stays as it is.
- * - A day not yet begun, before you began, or older than the tracked week:
+ * - A day not yet begun, before you began, or older than the tracked days:
  *   nothing.
  *
- * After every write the rows older than the tracked week are pruned, so the
- * database never holds more than seven days including today.
+ * After every write the rows older than the tracked days are pruned, so the
+ * database never holds more than four days including today.
  *
  * Every write is scoped by userId, the same rule as every other action.
  */
@@ -78,7 +78,7 @@ export async function togglePrayer(formData: FormData): Promise<void> {
     }
   }
 
-  // Keep the table to the tracked week: today plus the last six closed days.
+  // Keep the table to the tracked days: today plus the last three closed days.
   await prisma.prayerCheck.deleteMany({
     where: { userId: user.id, date: { lt: oldest } },
   });

@@ -49,11 +49,11 @@ export function fullPrayerDays(checks: readonly { date: Date; prayer: PrayerKind
 
 /**
  * How many days prayer history is kept at all: today (the day still open)
- * plus the six closed days before it. Older checks are pruned, so there is
+ * plus the three closed days before it. Older checks are pruned, so there is
  * no growing kaza backlog.
  */
-export const PRAYER_TRACK_DAYS = 7;
-/** How many closed days kaza shows and counts: the last six. */
+export const PRAYER_TRACK_DAYS = 4;
+/** How many closed days kaza shows and counts: the last three. */
 export const KAZA_DAYS = PRAYER_TRACK_DAYS - 1;
 
 /** How a past day's prayer stands: prayed on its day, made up later (kaza), or still owed. */

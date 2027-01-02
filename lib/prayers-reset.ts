@@ -1,8 +1,8 @@
 /**
  * The daily prayer housekeeping, run by the 4 AM Asia/Karachi cron.
  *
- * Prayer checks are kept for one tracked week only — today (or yesterday
- * until Fajr) plus the last six closed days (PRAYER_TRACK_DAYS) — so kaza
+ * Prayer checks are kept for four tracked days only — today (or yesterday
+ * until Fajr) plus the last three closed days (PRAYER_TRACK_DAYS) — so kaza
  * can never build a backlog. Rows older than that are pruned here, and the
  * app also prunes on every write. PrayerDayTimes rows older than a week are
  * pruned too, so a date is refetched from Aladhan (and so reflects the city's
@@ -33,8 +33,8 @@ export async function resetPrayers(): Promise<PrayerResetResult[]> {
   for (const timezone of PRAYER_RESET_TIMEZONES) {
     const today = todayLocal(timezone);
 
-    // At 04:00 the prayer day is still yesterday, so the tracked week is
-    // today-7 through today-1: keep dates >= today - PRAYER_TRACK_DAYS.
+    // At 04:00 the prayer day is still yesterday, so the tracked days are
+    // today-4 through today-1: keep dates >= today - PRAYER_TRACK_DAYS.
     const [{ count: checksPruned }, { count: cachePruned }] = await Promise.all([
       prisma.prayerCheck.deleteMany({
         where: {
