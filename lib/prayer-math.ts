@@ -47,6 +47,15 @@ export function fullPrayerDays(checks: readonly { date: Date; prayer: PrayerKind
     .sort();
 }
 
+/**
+ * How many days prayer history is kept at all: today (the day still open)
+ * plus the six closed days before it. Older checks are pruned, so there is
+ * no growing kaza backlog.
+ */
+export const PRAYER_TRACK_DAYS = 7;
+/** How many closed days kaza shows and counts: the last six. */
+export const KAZA_DAYS = PRAYER_TRACK_DAYS - 1;
+
 /** How a past day's prayer stands: prayed on its day, made up later (kaza), or still owed. */
 export type PrayerMark = "prayed" | "kaza" | "owed";
 
@@ -60,30 +69,25 @@ export type KazaDay = {
 };
 
 export type KazaLedger = {
-  /** Prayers still owed, across every past day since the first was marked. */
+  /** Prayers still owed in the last `recent` closed days. */
   owed: number;
-  /**
-   * Newest first: each of the last `recent` days, then any older day that
-   * still owes a prayer or holds one made up. An older day kept in full on
-   * its day has nothing to do here and drops off, while one with a kaza in
-   * it stays, so a make-up can always be taken back.
-   */
+  /** Newest first: the last `recent` closed days (never older). */
   days: KazaDay[];
 };
 
 const DAY_MS = 86_400_000;
 
 /**
- * Every closed prayer day, from the first one anything was marked up to the
- * day before `currentISO` (the day still open, on the panel above), with each
- * prayer's mark. The days before you began aren't owed: the app wasn't there
- * to keep them.
+ * The last `recent` closed prayer days before `currentISO` (the day still
+ * open, on the panel above), with each prayer's mark. Older days are neither
+ * shown nor counted, so kaza never turns into a backlog. The days before you
+ * began aren't owed either: the app wasn't there to keep them.
  */
 export function kazaLedger(
   checks: readonly { date: Date; prayer: PrayerKind; kaza: boolean }[],
   currentISO: string,
   label: (date: Date) => string,
-  recent = 14,
+  recent = KAZA_DAYS,
 ): KazaLedger {
   const marks = new Map<string, Map<PrayerKind, PrayerMark>>();
   let first: string | null = null;
@@ -101,19 +105,18 @@ export function kazaLedger(
 
   const current = Date.parse(`${currentISO}T00:00:00.000Z`);
   const span = Math.round((current - Date.parse(`${first}T00:00:00.000Z`)) / DAY_MS);
+  const backDays = Math.min(span, recent);
 
   let owed = 0;
   const days: KazaDay[] = [];
-  for (let back = 1; back <= span; back++) {
+  for (let back = 1; back <= backDays; back++) {
     const date = new Date(current - back * DAY_MS);
     const iso = date.toISOString().slice(0, 10);
     const day = marks.get(iso);
     const row = PRAYERS.map((prayer) => ({ prayer, mark: day?.get(prayer) ?? ("owed" as const) }));
     const dayOwed = row.filter((item) => item.mark === "owed").length;
     owed += dayOwed;
-    if (back <= recent || dayOwed > 0 || row.some((item) => item.mark === "kaza")) {
-      days.push({ dateISO: iso, label: label(date), marks: row, owed: dayOwed });
-    }
+    days.push({ dateISO: iso, label: label(date), marks: row, owed: dayOwed });
   }
   return { owed, days };
 }

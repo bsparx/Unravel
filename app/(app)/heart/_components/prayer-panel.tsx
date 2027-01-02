@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
@@ -9,16 +9,12 @@ import { togglePrayer } from "@/app/(app)/prayers/actions";
 import { InfoTip } from "@/components/info-tip";
 import { SceneCard } from "@/components/scenes/scene-card";
 import { TaskCheckbox } from "@/components/task-checkbox";
-import { Button } from "@/components/ui/button";
 import { formatMinuteOfDay } from "@/lib/block-math";
 import type { PrayerHabitView } from "@/lib/heart-data";
 import type { PrayerKind } from "@/lib/generated/prisma/client";
 import { PRAYER_LABELS, type KazaDay, type KazaLedger, type PrayerMark } from "@/lib/prayer-math";
 import type { PrayerItem } from "@/lib/prayers";
 import { cn } from "@/lib/utils";
-
-/** Past days shown before "Show older". */
-const KAZA_ROWS = 7;
 
 /**
  * The prayer tab: the lamplit town, kept by each day all five are prayed,
@@ -28,10 +24,11 @@ const KAZA_ROWS = 7;
  * rows stay locked. The day turns over when Isha's window closes, 30
  * minutes before the next Fajr.
  *
- * Under them, kaza: every closed day's five, kept, with the missed ones
- * still to make up. Prayer is the one practice whose lost day can be won
- * back: a prayer made up counts for its own day, and a day with all five
- * in lights the town like any other.
+ * Under them, kaza: the last six closed days' five, kept, with the missed
+ * ones still to make up. Older days are not shown or counted, and prayer
+ * checks are pruned after a week, so no backlog builds up. Prayer is the one
+ * practice whose lost day can be won back: a prayer made up counts for its
+ * own day, and a day with all five in lights the town like any other.
  */
 export function PrayerPanel({ view }: { view: PrayerHabitView }) {
   const { cycle, tending, kaza } = view;
@@ -71,11 +68,7 @@ export function PrayerPanel({ view }: { view: PrayerHabitView }) {
 }
 
 function KazaSection({ ledger }: { ledger: KazaLedger }) {
-  const [showAll, setShowAll] = useState(false);
   if (ledger.days.length === 0) return null;
-
-  const days = showAll ? ledger.days : ledger.days.slice(0, KAZA_ROWS);
-  const hidden = ledger.days.length - days.length;
 
   return (
     <section aria-labelledby="prayer-kaza" className="border-border bg-card rounded-2xl border px-5 py-4 sm:px-6">
@@ -88,8 +81,8 @@ function KazaSection({ ledger }: { ledger: KazaLedger }) {
         </p>
       </div>
       <p className="text-muted-foreground mt-1 max-w-prose text-label">
-        Every day&apos;s five, kept. A prayer missed on a past day can be made up any time: pray it, then tap it. Once
-        all five of a day are in, the day counts for the town again.
+        The last six days&apos; five, kept. A prayer missed in that week can be made up: pray it, then tap it. Once all
+        five of a day are in, the day counts for the town again. Days older than that drop off, so there is no backlog.
       </p>
       <ul aria-hidden className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-micro">
         <li className="flex items-center gap-1.5">
@@ -104,16 +97,10 @@ function KazaSection({ ledger }: { ledger: KazaLedger }) {
       </ul>
 
       <ul className="mt-2">
-        {days.map((day) => (
+        {ledger.days.map((day) => (
           <KazaRow key={day.dateISO} day={day} />
         ))}
       </ul>
-
-      {hidden > 0 && (
-        <Button variant="ghost" size="sm" className="text-muted-foreground -ml-2.5 mt-1" onClick={() => setShowAll(true)}>
-          Show {hidden} older {hidden === 1 ? "day" : "days"}
-        </Button>
-      )}
     </section>
   );
 }

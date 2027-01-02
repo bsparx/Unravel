@@ -1,17 +1,18 @@
 /**
  * The daily prayer housekeeping, run by the 4 AM Asia/Karachi cron.
  *
- * Prayer checks are kept: the five daily prayers are a Heart practice, and
- * its scene is kept by every day all five were prayed (lib/heart-data.ts),
- * so the history has to stay. (Checks used to be wiped each morning, back
- * when they only lived on the day page.) What the job still does is prune
- * PrayerDayTimes rows older than a week, so a date is refetched from Aladhan
- * (and so reflects the city's current schedule) on the next visit, while
- * staying around long enough to serve as the offline fallback.
+ * Prayer checks are kept for one tracked week only — today (or yesterday
+ * until Fajr) plus the last six closed days (PRAYER_TRACK_DAYS) — so kaza
+ * can never build a backlog. Rows older than that are pruned here, and the
+ * app also prunes on every write. PrayerDayTimes rows older than a week are
+ * pruned too, so a date is refetched from Aladhan (and so reflects the city's
+ * current schedule) on the next visit, while staying around long enough to
+ * serve as the offline fallback.
  */
 
 import { prisma } from "@/lib/db";
 import { addDays, todayLocal } from "@/lib/dates";
+import { PRAYER_TRACK_DAYS } from "@/lib/prayer-math";
 
 /**
  * Hobby plan: one cron run a day can only hit one zone's 4 AM. The zones list
@@ -22,6 +23,7 @@ export const PRAYER_RESET_TIMEZONES = ["Asia/Karachi"] as const;
 
 export type PrayerResetResult = {
   timezone: string;
+  checksPruned: number;
   cachePruned: number;
 };
 
@@ -31,13 +33,22 @@ export async function resetPrayers(): Promise<PrayerResetResult[]> {
   for (const timezone of PRAYER_RESET_TIMEZONES) {
     const today = todayLocal(timezone);
 
-    const { count: cachePruned } = await prisma.prayerDayTimes.deleteMany({
-      where: {
-        date: { lt: addDays(today, -7) },
-      },
-    });
+    // At 04:00 the prayer day is still yesterday, so the tracked week is
+    // today-7 through today-1: keep dates >= today - PRAYER_TRACK_DAYS.
+    const [{ count: checksPruned }, { count: cachePruned }] = await Promise.all([
+      prisma.prayerCheck.deleteMany({
+        where: {
+          date: { lt: addDays(today, -PRAYER_TRACK_DAYS) },
+        },
+      }),
+      prisma.prayerDayTimes.deleteMany({
+        where: {
+          date: { lt: addDays(today, -7) },
+        },
+      }),
+    ]);
 
-    results.push({ timezone, cachePruned });
+    results.push({ timezone, checksPruned, cachePruned });
   }
 
   return results;

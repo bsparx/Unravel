@@ -2,7 +2,7 @@ import type { User } from "@/lib/generated/prisma/client";
 import { addDays, toISODate, todayLocal } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import type { HeartEnabled } from "@/lib/heart-tabs";
-import { fullPrayerDays, kazaLedger, type KazaLedger } from "@/lib/prayer-math";
+import { fullPrayerDays, kazaLedger, PRAYER_TRACK_DAYS, type KazaLedger } from "@/lib/prayer-math";
 import { getPrayerCycle, type PrayerCycleView } from "@/lib/prayers";
 import {
   clampCount,
@@ -20,7 +20,7 @@ import {
   type SessionItem,
   type SetItem,
 } from "@/lib/recitations";
-import { STRIP_DAYS, historySince, tend, type Tending } from "@/lib/tending";
+import { historySince, tend, type Tending } from "@/lib/tending";
 
 /** How far back the journal on each daily tab reaches. */
 const HISTORY_DAYS = 90;
@@ -137,10 +137,11 @@ export async function getHeart(user: User): Promise<HeartView> {
       select: { id: true, title: true, arabic: true, transliteration: true, translation: true },
     }),
     enabled.prayer ? getPrayerCycle(user) : Promise.resolve(null),
-    // Every prayer ever marked, for the town and the kaza ledger: five rows a day at most.
+    // Only the tracked week (today, or yesterday while Isha is open, plus the
+    // six closed days before it), for the town and the kaza ledger.
     enabled.prayer
       ? prisma.prayerCheck.findMany({
-          where: { userId: user.id },
+          where: { userId: user.id, date: { gte: addDays(today, -PRAYER_TRACK_DAYS) } },
           select: { date: true, prayer: true, kaza: true },
         })
       : Promise.resolve([]),
@@ -198,7 +199,13 @@ export async function getHeart(user: User): Promise<HeartView> {
 
   // The prayer day is the cycle's: after midnight, until Isha closes, it's
   // still yesterday, and yesterday is still open.
+  const prayerToday = cycle?.date ?? today;
   const prayerTodayISO = cycle?.dateISO ?? todayISO;
+  // Keep nothing outside the tracked week, even before the old rows are pruned.
+  const trackedFrom = addDays(prayerToday, -(PRAYER_TRACK_DAYS - 1));
+  const trackedChecks = prayerChecks.filter(
+    (check) => check.date.getTime() >= trackedFrom.getTime() && check.date.getTime() <= prayerToday.getTime(),
+  );
 
   return {
     enabled,
@@ -210,8 +217,8 @@ export async function getHeart(user: User): Promise<HeartView> {
     },
     prayer: {
       cycle,
-      tending: tend(historySince(prayerTodayISO, fullPrayerDays(prayerChecks), label)),
-      kaza: kazaLedger(prayerChecks, prayerTodayISO, label, STRIP_DAYS),
+      tending: tend(historySince(prayerTodayISO, fullPrayerDays(trackedChecks), label)),
+      kaza: kazaLedger(trackedChecks, prayerTodayISO, label),
     },
     gratitude: practice("gratitude", user.gratitudeTemplate, user.gratitudeCount),
     dua: practice("dua", user.duaTemplate, user.duaCount),

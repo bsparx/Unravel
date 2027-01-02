@@ -4730,10 +4730,26 @@ check("kaza: a missed prayer made up on a later day wins its day back", () => {
   assert.ok(fullPrayerDays(madeUp).includes("2026-11-22"), "a day made up counts for the town");
   assert.ok(!fullPrayerDays(checks).includes("2026-11-22"));
 
-  // Past the recent days, only a day that still owes or holds a kaza stays.
+  // A shorter window shows and counts only the last closed day.
   const old = kazaLedger(checks, "2026-11-24", label, 1);
-  assert.deepEqual(old.days.map((row) => row.dateISO), ["2026-11-23", "2026-11-22", "2026-11-21"], "the 20th was kept in full on its day");
-  assert.equal(old.owed, ledger.owed, "the count covers every day, shown or not");
+  assert.deepEqual(old.days.map((row) => row.dateISO), ["2026-11-23"]);
+  assert.equal(old.owed, 5, "only days in the window are counted");
+
+  // The default window is the last six closed days: nothing older is shown
+  // or counted, however much was owed back then.
+  const long = [
+    ...day("2026-11-10", []),
+    ...day("2026-11-11", ["FAJR"]),
+    ...day("2026-11-17", PRAYERS),
+    ...day("2026-11-23", ["FAJR"]),
+  ];
+  const lastSix = kazaLedger(long, "2026-11-24", label);
+  assert.deepEqual(
+    lastSix.days.map((row) => row.dateISO),
+    ["2026-11-23", "2026-11-22", "2026-11-21", "2026-11-20", "2026-11-19", "2026-11-18"],
+    "only the last six closed days, newest first",
+  );
+  assert.equal(lastSix.owed, 4 + 5 * 5, "the 23rd's four and five for each empty day in the window; nothing before it");
 
   // Nothing marked, or only today: nothing to make up.
   assert.deepEqual(kazaLedger([], "2026-11-24", label), { owed: 0, days: [] });

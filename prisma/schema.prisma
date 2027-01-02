@@ -885,9 +885,10 @@ model SessionInterval {
 // ---------------------------------------------------------------- prayer
 
 /// One row per prayer actually checked — SPARSE, exactly like
-/// TaskOccurrence. Absence means "not prayed". The daily cron wipes every row
-/// older than the current day at 04:00 Asia/Karachi, so a cycle lives roughly
-/// fajr-to-fajr and there is no history.
+/// TaskOccurrence. Absence means "not prayed". Only the last seven days are
+/// kept (today, or yesterday while Isha is open, plus the six closed days
+/// before it): old rows are pruned on write and by the daily 04:00
+/// Asia/Karachi cron, so kaza never grows a backlog.
 model PrayerCheck {
   id     String @id @default(cuid())
   userId String

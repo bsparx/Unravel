@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { parseLocalDate } from "@/lib/dates";
+import { addDays, parseLocalDate } from "@/lib/dates";
 import type { PrayerKind } from "@/lib/generated/prisma/client";
+import { KAZA_DAYS } from "@/lib/prayer-math";
 import { PRAYERS, currentPrayerDay } from "@/lib/prayers";
 
 /**
@@ -16,11 +17,16 @@ import { PRAYERS, currentPrayerDay } from "@/lib/prayers";
  *   ordinary check, toggled. The UI only offers it once the prayer's window
  *   has begun; this trusts that gate. A mis-tap shouldn't be permanent, and
  *   the unique constraint makes the create side idempotent.
- * - A closed day, on or after the first day anything was marked: a kaza,
- *   the prayer made up. It counts for its day, so a missed day can be won
- *   back any time. Tapping a kaza again takes it back; a prayer kept on its
- *   own day is the record of that day and stays as it is.
- * - A day not yet begun, or from before you began: nothing.
+ * - A closed day in the last six (KAZA_DAYS), on or after the first day
+ *   anything was marked: a kaza, the prayer made up. It counts for its day,
+ *   so a missed day can be won back within that week. Tapping a kaza again
+ *   takes it back; a prayer kept on its own day is the record of that day and
+ *   stays as it is.
+ * - A day not yet begun, before you began, or older than the tracked week:
+ *   nothing.
+ *
+ * After every write the rows older than the tracked week are pruned, so the
+ * database never holds more than seven days including today.
  *
  * Every write is scoped by userId, the same rule as every other action.
  */
@@ -39,6 +45,9 @@ export async function togglePrayer(formData: FormData): Promise<void> {
 
   const open = await currentPrayerDay(user);
   if (date.getTime() > open.getTime()) return;
+
+  const oldest = addDays(open, -KAZA_DAYS);
+  if (date.getTime() < oldest.getTime()) return;
 
   if (date.getTime() === open.getTime()) {
     // Delete first: un-checking is then one write, and only a check that
@@ -68,6 +77,11 @@ export async function togglePrayer(formData: FormData): Promise<void> {
       await prisma.prayerCheck.createMany({ data: [{ ...where, kaza: true }], skipDuplicates: true });
     }
   }
+
+  // Keep the table to the tracked week: today plus the last six closed days.
+  await prisma.prayerCheck.deleteMany({
+    where: { userId: user.id, date: { lt: oldest } },
+  });
 
   revalidatePath("/heart");
   revalidatePath("/calendar");
